@@ -1,0 +1,396 @@
+{
+  "string": [
+    {
+      "name": "app_name",
+      "value": "元代码"
+    },
+    {
+      "name": "app_slogan",
+      "value": "现代化 · 轻量级 · 高效"
+    },
+    {
+      "name": "feature_fast_title",
+      "value": "极速启动"
+    },
+    {
+      "name": "feature_fast_desc",
+      "value": "毫秒级启动，流畅编辑体验"
+    },
+    {
+      "name": "feature_highlight_title",
+      "value": "语法高亮"
+    },
+    {
+      "name": "feature_highlight_desc",
+      "value": "支持多种编程语言高亮"
+    },
+    {
+      "name": "feature_files_title",
+      "value": "文件管理"
+    },
+    {
+      "name": "feature_files_desc",
+      "value": "强大的文件浏览和管理"
+    },
+    {
+      "name": "feature_themes_title",
+      "value": "多主题"
+    },
+    {
+      "name": "feature_themes_desc",
+      "value": "深色/浅色/Monokai/Dracula"
+    },
+    {
+      "name": "btn_start_coding",
+      "value": "开始编码"
+    },
+    {
+      "name": "btn_files",
+      "value": "文件"
+    },
+    {
+      "name": "btn_tabs",
+      "value": "标签"
+    },
+    {
+      "name": "btn_hide",
+      "value": "隐藏"
+    },
+    {
+      "name": "btn_new",
+      "value": "新建"
+    },
+    {
+      "name": "btn_format",
+      "value": "格式化"
+    },
+    {
+      "name": "btn_search",
+      "value": "搜索"
+    },
+    {
+      "name": "btn_edit",
+      "value": "编辑"
+    },
+    {
+      "name": "btn_preview",
+      "value": "预览"
+    },
+    {
+      "name": "btn_theme",
+      "value": "主题"
+    },
+    {
+      "name": "btn_open",
+      "value": "打开"
+    },
+    {
+      "name": "recent_projects_title",
+      "value": "最近项目"
+    },
+    {
+      "name": "recent_projects_empty",
+      "value": "暂无最近文件"
+    },
+    {
+      "name": "recent_projects_clear",
+      "value": "清空"
+    },
+    {
+      "name": "templates_title",
+      "value": "模板库"
+    },
+    {
+      "name": "templates_category_all",
+      "value": "全部"
+    },
+    {
+      "name": "templates_empty",
+      "value": "暂无模板"
+    },
+    {
+      "name": "templates_insert",
+      "value": "插入到编辑器"
+    },
+    {
+      "name": "help_title",
+      "value": "帮助与快捷键"
+    },
+    {
+      "name": "help_quick_start",
+      "value": "快速开始"
+    },
+    {
+      "name": "help_quick_start_1",
+      "value": "点击“打开”选择文件开始编辑"
+    },
+    {
+      "name": "help_quick_start_2",
+      "value": "侧边栏可新建、重命名、删除文件"
+    },
+    {
+      "name": "help_quick_start_3",
+      "value": "模板库可一键插入代码片段"
+    },
+    {
+      "name": "help_shortcuts",
+      "value": "快捷键"
+    },
+    {
+      "name": "help_shortcut_save",
+      "value": "保存"
+    },
+    {
+      "name": "help_shortcut_search",
+      "value": "查找"
+    },
+    {
+      "name": "help_shortcut_format",
+      "value": "格式化"
+    },
+    {
+      "name": "help_gestures",
+      "value": "手势"
+    },
+    {
+      "name": "help_gesture_left",
+      "value": "左侧边缘向右滑动：打开文件列表"
+    },
+    {
+      "name": "help_gesture_right",
+      "value": "右侧边缘向左滑动：打开功能菜单"
+    },
+    {
+      "name": "help_tips",
+      "value": "使用提示"
+    },
+    {
+      "name": "help_tip_1",
+      "value": "切换到预览模式可查看语法高亮"
+    },
+    {
+      "name": "help_tip_2",
+      "value": "主题与外观可调节字体与行号显示"
+    },
+    {
+      "name": "help_tip_3",
+      "value": "最近项目页可快速打开历史文件"
+    },
+    {
+      "name": "learning_title",
+      "value": "学习模式"
+    },
+    {
+      "name": "learning_intro",
+      "value": "选择一个样本文件开始学习："
+    },
+    {
+      "name": "learning_open",
+      "value": "打开"
+    },
+    {
+      "name": "changelog_title",
+      "value": "更新日志"
+    },
+    {
+      "name": "btn_import",
+      "value": "导入"
+    },
+    {
+      "name": "btn_save",
+      "value": "保存"
+    },
+    {
+      "name": "btn_export",
+      "value": "导出"
+    },
+    {
+      "name": "btn_settings",
+      "value": "设置"
+    },
+    {
+      "name": "btn_menu",
+      "value": "菜单"
+    },
+    {
+      "name": "btn_previous",
+      "value": "上一个"
+    },
+    {
+      "name": "btn_next",
+      "value": "下一个"
+    },
+    {
+      "name": "btn_replace",
+      "value": "替换"
+    },
+    {
+      "name": "btn_all",
+      "value": "全部"
+    },
+    {
+      "name": "btn_close",
+      "value": "关闭"
+    },
+    {
+      "name": "placeholder_search",
+      "value": "搜索..."
+    },
+    {
+      "name": "placeholder_replace",
+      "value": "替换为..."
+    },
+    {
+      "name": "placeholder_code",
+      "value": "在此输入代码..."
+    },
+    {
+      "name": "text_no_files",
+      "value": "暂无文件"
+    },
+    {
+      "name": "text_no_tabs",
+      "value": "无打开文件"
+    },
+    {
+      "name": "text_workspace",
+      "value": "应用工作区"
+    },
+    {
+      "name": "settings_title",
+      "value": "设置"
+    },
+    {
+      "name": "settings_back",
+      "value": "返回"
+    },
+    {
+      "name": "settings_editor",
+      "value": "编辑器"
+    },
+    {
+      "name": "settings_font_size",
+      "value": "字体大小"
+    },
+    {
+      "name": "settings_line_height",
+      "value": "行高"
+    },
+    {
+      "name": "settings_line_numbers",
+      "value": "显示行号"
+    },
+    {
+      "name": "settings_theme",
+      "value": "主题与外观"
+    },
+    {
+      "name": "settings_theme_apply",
+      "value": "应用"
+    },
+    {
+      "name": "settings_theme_active",
+      "value": "已启用"
+    },
+    {
+      "name": "settings_preview",
+      "value": "预览：Hello World 你好世界"
+    },
+    {
+      "name": "settings_language",
+      "value": "语言"
+    },
+    {
+      "name": "settings_language_auto",
+      "value": "跟随系统"
+    },
+    {
+      "name": "settings_language_zh",
+      "value": "简体中文"
+    },
+    {
+      "name": "settings_language_en",
+      "value": "English"
+    },
+    {
+      "name": "settings_about",
+      "value": "关于"
+    },
+    {
+      "name": "settings_version",
+      "value": "版本"
+    },
+    {
+      "name": "settings_app_name",
+      "value": "应用名称"
+    },
+    {
+      "name": "settings_developer",
+      "value": "开发者"
+    },
+    {
+      "name": "settings_feedback",
+      "value": "帮助与反馈"
+    },
+    {
+      "name": "settings_feedback_title",
+      "value": "问题反馈"
+    },
+    {
+      "name": "settings_feedback_action",
+      "value": "发送邮件 >"
+    },
+    {
+      "name": "settings_rate",
+      "value": "给个好评"
+    },
+    {
+      "name": "settings_rate_action",
+      "value": "前往应用市场 >"
+    },
+    {
+      "name": "btn_template",
+      "value": "模板"
+    },
+    {
+      "name": "template_dialog_title",
+      "value": "代码模板"
+    },
+    {
+      "name": "template_dialog_cancel",
+      "value": "取消"
+    },
+    {
+      "name": "menu_title",
+      "value": "功能菜单"
+    },
+    {
+      "name": "menu_edit_tools",
+      "value": "编辑工具"
+    },
+    {
+      "name": "menu_file_operations",
+      "value": "文件操作"
+    },
+    {
+      "name": "menu_app_settings",
+      "value": "应用设置"
+    },
+    {
+      "name": "tab_manager_title",
+      "value": "打开的标签"
+    },
+    {
+      "name": "btn_new_tab",
+      "value": "新建标签"
+    },
+    {
+      "name": "text_lines",
+      "value": "行"
+    },
+    {
+      "name": "text_modified",
+      "value": "已修改"
+    }
+  ]
+}

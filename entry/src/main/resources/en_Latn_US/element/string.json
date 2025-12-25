@@ -1,0 +1,396 @@
+{
+  "string": [
+    {
+      "name": "app_name",
+      "value": "MetaCode"
+    },
+    {
+      "name": "app_slogan",
+      "value": "Modern · Lightweight · Efficient"
+    },
+    {
+      "name": "feature_fast_title",
+      "value": "Fast Launch"
+    },
+    {
+      "name": "feature_fast_desc",
+      "value": "Millisecond startup, smooth editing"
+    },
+    {
+      "name": "feature_highlight_title",
+      "value": "Syntax Highlight"
+    },
+    {
+      "name": "feature_highlight_desc",
+      "value": "Multi-language syntax highlighting"
+    },
+    {
+      "name": "feature_files_title",
+      "value": "File Manager"
+    },
+    {
+      "name": "feature_files_desc",
+      "value": "Powerful file browsing and management"
+    },
+    {
+      "name": "feature_themes_title",
+      "value": "Multi Themes"
+    },
+    {
+      "name": "feature_themes_desc",
+      "value": "Dark/Light/Monokai/Dracula"
+    },
+    {
+      "name": "btn_start_coding",
+      "value": "Start Coding"
+    },
+    {
+      "name": "btn_files",
+      "value": "Files"
+    },
+    {
+      "name": "btn_tabs",
+      "value": "Tabs"
+    },
+    {
+      "name": "btn_hide",
+      "value": "Hide"
+    },
+    {
+      "name": "btn_new",
+      "value": "New"
+    },
+    {
+      "name": "btn_format",
+      "value": "Format"
+    },
+    {
+      "name": "btn_search",
+      "value": "Search"
+    },
+    {
+      "name": "btn_edit",
+      "value": "Edit"
+    },
+    {
+      "name": "btn_preview",
+      "value": "Preview"
+    },
+    {
+      "name": "btn_theme",
+      "value": "Theme"
+    },
+    {
+      "name": "btn_open",
+      "value": "Open"
+    },
+    {
+      "name": "recent_projects_title",
+      "value": "Recent Projects"
+    },
+    {
+      "name": "recent_projects_empty",
+      "value": "No recent files yet"
+    },
+    {
+      "name": "recent_projects_clear",
+      "value": "Clear"
+    },
+    {
+      "name": "templates_title",
+      "value": "Templates"
+    },
+    {
+      "name": "templates_category_all",
+      "value": "All"
+    },
+    {
+      "name": "templates_empty",
+      "value": "No templates yet"
+    },
+    {
+      "name": "templates_insert",
+      "value": "Insert into Editor"
+    },
+    {
+      "name": "help_title",
+      "value": "Help & Shortcuts"
+    },
+    {
+      "name": "help_quick_start",
+      "value": "Quick Start"
+    },
+    {
+      "name": "help_quick_start_1",
+      "value": "Tap Open to choose a file and start editing"
+    },
+    {
+      "name": "help_quick_start_2",
+      "value": "Use sidebar to create, rename, or delete files"
+    },
+    {
+      "name": "help_quick_start_3",
+      "value": "Insert snippets quickly from Templates"
+    },
+    {
+      "name": "help_shortcuts",
+      "value": "Shortcuts"
+    },
+    {
+      "name": "help_shortcut_save",
+      "value": "Save"
+    },
+    {
+      "name": "help_shortcut_search",
+      "value": "Find"
+    },
+    {
+      "name": "help_shortcut_format",
+      "value": "Format"
+    },
+    {
+      "name": "help_gestures",
+      "value": "Gestures"
+    },
+    {
+      "name": "help_gesture_left",
+      "value": "Swipe from left edge to open files list"
+    },
+    {
+      "name": "help_gesture_right",
+      "value": "Swipe from right edge to open tools menu"
+    },
+    {
+      "name": "help_tips",
+      "value": "Tips"
+    },
+    {
+      "name": "help_tip_1",
+      "value": "Preview mode shows syntax highlighting"
+    },
+    {
+      "name": "help_tip_2",
+      "value": "Theme settings control font and line numbers"
+    },
+    {
+      "name": "help_tip_3",
+      "value": "Recent projects opens files quickly"
+    },
+    {
+      "name": "learning_title",
+      "value": "Learning Mode"
+    },
+    {
+      "name": "learning_intro",
+      "value": "Pick a sample file to start learning:"
+    },
+    {
+      "name": "learning_open",
+      "value": "Open"
+    },
+    {
+      "name": "changelog_title",
+      "value": "Changelog"
+    },
+    {
+      "name": "btn_import",
+      "value": "Import"
+    },
+    {
+      "name": "btn_save",
+      "value": "Save"
+    },
+    {
+      "name": "btn_export",
+      "value": "Export"
+    },
+    {
+      "name": "btn_settings",
+      "value": "Settings"
+    },
+    {
+      "name": "btn_menu",
+      "value": "Menu"
+    },
+    {
+      "name": "btn_previous",
+      "value": "Previous"
+    },
+    {
+      "name": "btn_next",
+      "value": "Next"
+    },
+    {
+      "name": "btn_replace",
+      "value": "Replace"
+    },
+    {
+      "name": "btn_all",
+      "value": "All"
+    },
+    {
+      "name": "btn_close",
+      "value": "Close"
+    },
+    {
+      "name": "placeholder_search",
+      "value": "Search..."
+    },
+    {
+      "name": "placeholder_replace",
+      "value": "Replace with..."
+    },
+    {
+      "name": "placeholder_code",
+      "value": "Enter code here..."
+    },
+    {
+      "name": "text_no_files",
+      "value": "No files"
+    },
+    {
+      "name": "text_no_tabs",
+      "value": "No open files"
+    },
+    {
+      "name": "text_workspace",
+      "value": "App Workspace"
+    },
+    {
+      "name": "settings_title",
+      "value": "Settings"
+    },
+    {
+      "name": "settings_back",
+      "value": "Back"
+    },
+    {
+      "name": "settings_editor",
+      "value": "Editor"
+    },
+    {
+      "name": "settings_font_size",
+      "value": "Font Size"
+    },
+    {
+      "name": "settings_line_height",
+      "value": "Line Height"
+    },
+    {
+      "name": "settings_line_numbers",
+      "value": "Show Line Numbers"
+    },
+    {
+      "name": "settings_theme",
+      "value": "Theme & Appearance"
+    },
+    {
+      "name": "settings_theme_apply",
+      "value": "Apply"
+    },
+    {
+      "name": "settings_theme_active",
+      "value": "Active"
+    },
+    {
+      "name": "settings_preview",
+      "value": "Preview: Hello World"
+    },
+    {
+      "name": "settings_language",
+      "value": "Language"
+    },
+    {
+      "name": "settings_language_auto",
+      "value": "Follow System"
+    },
+    {
+      "name": "settings_language_zh",
+      "value": "简体中文"
+    },
+    {
+      "name": "settings_language_en",
+      "value": "English"
+    },
+    {
+      "name": "settings_about",
+      "value": "About"
+    },
+    {
+      "name": "settings_version",
+      "value": "Version"
+    },
+    {
+      "name": "settings_app_name",
+      "value": "App Name"
+    },
+    {
+      "name": "settings_developer",
+      "value": "Developer"
+    },
+    {
+      "name": "settings_feedback",
+      "value": "Help & Feedback"
+    },
+    {
+      "name": "settings_feedback_title",
+      "value": "Feedback"
+    },
+    {
+      "name": "settings_feedback_action",
+      "value": "Send Email >"
+    },
+    {
+      "name": "settings_rate",
+      "value": "Rate Us"
+    },
+    {
+      "name": "settings_rate_action",
+      "value": "Go to Store >"
+    },
+    {
+      "name": "btn_template",
+      "value": "Template"
+    },
+    {
+      "name": "template_dialog_title",
+      "value": "Code Templates"
+    },
+    {
+      "name": "template_dialog_cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "menu_title",
+      "value": "Menu"
+    },
+    {
+      "name": "menu_edit_tools",
+      "value": "Edit Tools"
+    },
+    {
+      "name": "menu_file_operations",
+      "value": "File Operations"
+    },
+    {
+      "name": "menu_app_settings",
+      "value": "App Settings"
+    },
+    {
+      "name": "tab_manager_title",
+      "value": "Open Tabs"
+    },
+    {
+      "name": "btn_new_tab",
+      "value": "New Tab"
+    },
+    {
+      "name": "text_lines",
+      "value": "lines"
+    },
+    {
+      "name": "text_modified",
+      "value": "Modified"
+    }
+  ]
+}
