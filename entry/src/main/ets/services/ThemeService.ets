@@ -3,6 +3,9 @@
  * 管理应用的主题切换和颜色配置
  */
 
+import { preferences } from '@kit.ArkData';
+import { common, ConfigurationConstant } from '@kit.AbilityKit';
+
 export interface ThemeColors {
   background: string;
   surface: string;
@@ -48,6 +51,21 @@ export class ThemeService {
   private currentTheme: Theme;
   private themes: Map<string, Theme> = new Map();
   private listeners: ((theme: Theme) => void)[] = [];
+  private context?: common.UIAbilityContext;
+  private selectedThemeId: string = 'system';
+  private systemDark: boolean = false;
+
+  public initialize(context: common.UIAbilityContext): void {
+    this.context = context;
+    this.systemDark = context.config.colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+    try {
+      const store = preferences.getPreferencesSync(context, { name: 'settings' });
+      const themeId = store.getSync('themeId', 'system') as string;
+      if (!this.switchTheme(themeId)) { this.switchTheme('system'); }
+    } catch (error) {
+      console.error('加载主题失败:', String(error));
+    }
+  }
 
   private constructor() {
     this.initializeThemes();
@@ -83,7 +101,7 @@ export class ThemeService {
       },
       editor: {
         background: '#0D0D0D',
-        lineNumber: '#5C5C60',
+        lineNumber: '#858589',
         selection: '#2D5DAF',
         cursor: '#0A59F7',
         text: '#E6E6E6'
@@ -91,7 +109,7 @@ export class ThemeService {
       syntax: {
         keyword: '#FC6CA3',
         string: '#8FD17F',
-        comment: '#5C5C60',
+        comment: '#858589',
         number: '#D79B8C',
         function: '#67AEFF',
         variable: '#E6E6E6',
@@ -119,19 +137,19 @@ export class ThemeService {
       },
       editor: {
         background: '#FFFFFF',
-        lineNumber: '#8E8E93',
+        lineNumber: '#6D6D72',
         selection: '#B3D7FF',
         cursor: '#0A59F7',
         text: '#1A1A1A'
       },
       syntax: {
         keyword: '#AD3DA4',
-        string: '#1E8F4D',
+        string: '#18763F',
         comment: '#6D6D72',
         number: '#C94E23',
         function: '#0E5EBE',
         variable: '#1A1A1A',
-        operator: '#0083BC',
+        operator: '#006F9F',
         type: '#5D37AF'
       }
     };
@@ -289,6 +307,14 @@ export class ThemeService {
     return this.currentTheme;
   }
 
+  public getSelectedThemeId(): string { return this.selectedThemeId; }
+
+  public updateSystemColorMode(colorMode: ConfigurationConstant.ColorMode | undefined): void {
+    if (colorMode === undefined || colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET) { return; }
+    this.systemDark = colorMode === ConfigurationConstant.ColorMode.COLOR_MODE_DARK;
+    if (this.selectedThemeId === 'system') { this.switchTheme('system'); }
+  }
+
   /**
    * 获取所有主题
    */
@@ -300,12 +326,14 @@ export class ThemeService {
    * 切换主题
    */
   public switchTheme(themeId: string): boolean {
-    const theme = this.themes.get(themeId);
+    const effectiveId = themeId === 'system' ? (this.systemDark ? 'harmony-dark' : 'harmony-light') : themeId;
+    const theme = this.themes.get(effectiveId);
     if (!theme) {
       console.error('主题不存在:', themeId);
       return false;
     }
 
+    this.selectedThemeId = themeId;
     this.currentTheme = theme;
     this.notifyListeners();
     return true;
@@ -347,6 +375,15 @@ export class ThemeService {
    */
   public saveThemePreference(themeId: string): void {
     AppStorage.setOrCreate('selectedTheme', themeId);
+    if (this.context) {
+      try {
+        const store = preferences.getPreferencesSync(this.context, { name: 'settings' });
+        store.putSync('themeId', themeId);
+        store.flush().catch((error: Error) => console.error('保存主题失败:', error.message));
+      } catch (error) {
+        console.error('保存主题失败:', String(error));
+      }
+    }
   }
 
   /**
@@ -354,7 +391,7 @@ export class ThemeService {
    */
   public loadThemePreference(): void {
     const savedThemeId = AppStorage.get<string>('selectedTheme');
-    if (savedThemeId && this.themes.has(savedThemeId)) {
+    if (savedThemeId && (savedThemeId === 'system' || this.themes.has(savedThemeId))) {
       this.switchTheme(savedThemeId);
     }
   }

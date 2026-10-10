@@ -2,6 +2,7 @@
  * 帮助与快捷键页 - 液态玻璃设计
  * 离线说明与快捷键列表
  */
+import { NativePage } from '../components/NativePage';
 import { router } from '@kit.ArkUI';
 import { ThemeService, Theme } from '../services/ThemeService';
 
@@ -18,12 +19,19 @@ struct Help {
   @StorageProp('topRectHeight') topRectHeight: number = 0;
   @StorageProp('bottomRectHeight') bottomRectHeight: number = 0;
 
+  private removeThemeListener?: () => void;
   private themeService: ThemeService = ThemeService.getInstance();
 
   aboutToAppear() {
-    this.themeService.onThemeChange((theme: Theme) => {
+    this.removeThemeListener?.();
+    this.removeThemeListener = this.themeService.onThemeChange((theme: Theme) => {
       this.currentTheme = theme;
     });
+  }
+
+  aboutToDisappear() {
+    this.removeThemeListener?.();
+    this.removeThemeListener = undefined;
   }
 
   private goBack() {
@@ -36,72 +44,13 @@ struct Help {
 
   build() {
     Stack() {
-      // 渐变背景
-      Column()
-        .width('100%')
-        .height('100%')
-        .linearGradient({
-          angle: 145,
-          colors: [
-            [this.currentTheme.colors.background, 0.0],
-            [this.currentTheme.colors.surface, 0.5],
-            [this.currentTheme.colors.background, 1.0]
-          ]
-        })
+      NativePage({ title: $r('app.string.help_title'), theme: this.currentTheme, content: () => { this.pageContent(); } })
+    }.width('100%').height('100%')
+  }
 
-      // 装饰性光晕
-      Circle()
-        .width(260)
-        .height(260)
-        .fill(`${this.currentTheme.colors.primary}15`)
-        .position({ x: '80%', y: '15%' })
-        .blur(60)
-
-      Column() {
-        // 顶部占位
-        Row()
-          .width('100%')
-          .height(this.topRectHeight > 0 ? this.topRectHeight / 3 : 0)
-
-        // 液态玻璃导航栏
-        Stack() {
-          Row() {
-            Button({ type: ButtonType.Normal }) {
-              Row({ space: 6 }) {
-                Text('←')
-                  .fontSize(16)
-                  .fontColor(this.currentTheme.colors.primary)
-                Text($r('app.string.settings_back'))
-                  .fontSize(15)
-                  .fontColor(this.currentTheme.colors.primary)
-              }
-            }
-            .height(36)
-            .padding({ left: 12, right: 12 })
-            .backgroundColor(Color.Transparent)
-            .onClick(() => this.goBack())
-
-            Text($r('app.string.help_title'))
-              .fontSize(18)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(this.currentTheme.colors.text)
-              .layoutWeight(1)
-              .textAlign(TextAlign.Center)
-
-            Row().width(60)
-          }
-          .width('100%')
-          .height(56)
-          .padding({ left: 8, right: 8 })
-        }
-        .width('100%')
-        .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THICK)
-        .backgroundColor(`${this.currentTheme.colors.surface}CC`)
-        .backdropBlur(20)
-        .border({ width: { bottom: 0.5 }, color: `${this.currentTheme.colors.border}80` })
-
-        // 内容区
-        Scroll() {
+  @Builder
+  pageContent() {
+    Scroll() {
           Column({ space: 16 }) {
             this.buildQuickStart()
             this.buildShortcuts()
@@ -110,21 +59,7 @@ struct Help {
           }
           .width('100%')
           .padding(16)
-        }
-        .layoutWeight(1)
-        .width('100%')
-
-        // 底部占位
-        Row()
-          .width('100%')
-          .height(this.bottomRectHeight > 0 ? this.bottomRectHeight / 3 : 0)
-      }
-      .width('100%')
-      .height('100%')
-    }
-    .width('100%')
-    .height('100%')
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+        }.width('100%').height('100%').scrollBar(BarState.Auto)
   }
 
   @Builder
@@ -147,9 +82,7 @@ struct Help {
       }
       .width('100%')
       .padding(12)
-      .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THICK)
-      .backgroundColor(`${this.currentTheme.colors.surface}DD`)
-      .backdropBlur(20)
+      .backgroundColor(this.currentTheme.colors.surface)
       .borderRadius(16)
       .border({ width: 1, color: `${this.currentTheme.colors.border}60` })
       .shadow({
@@ -178,9 +111,7 @@ struct Help {
         }
         .width('100%')
         .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-        .backgroundBlurStyle(BlurStyle.COMPONENT_THICK)
         .backgroundColor(`${this.currentTheme.colors.primary}25`)
-        .backdropBlur(10)
         .borderRadius(10)
         .border({ width: 1, color: `${this.currentTheme.colors.primary}40` })
 
@@ -190,9 +121,7 @@ struct Help {
       }
       .width('100%')
       .padding(12)
-      .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THICK)
-      .backgroundColor(`${this.currentTheme.colors.surface}DD`)
-      .backdropBlur(20)
+      .backgroundColor(this.currentTheme.colors.surface)
       .borderRadius(16)
       .border({ width: 1, color: `${this.currentTheme.colors.border}60` })
       .shadow({
@@ -210,14 +139,13 @@ struct Help {
     Column() {
       this.buildSectionTitle($r('app.string.help_gestures'))
       Column({ space: 8 }) {
-        this.buildBullet($r('app.string.help_gesture_left'))
-        this.buildBullet($r('app.string.help_gesture_right'))
+        this.buildBullet('点击底部文件页签管理文件，长按文件可重命名或删除')
+        this.buildBullet('点击代码即可编辑，实时显示语法高亮；收起键盘即可阅读')
+        this.buildBullet('长按编辑区上方的文件标签可关闭；更多菜单提供查找与设置')
       }
       .width('100%')
       .padding(12)
-      .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THICK)
-      .backgroundColor(`${this.currentTheme.colors.surface}DD`)
-      .backdropBlur(20)
+      .backgroundColor(this.currentTheme.colors.surface)
       .borderRadius(16)
       .border({ width: 1, color: `${this.currentTheme.colors.border}60` })
       .shadow({
@@ -241,9 +169,7 @@ struct Help {
       }
       .width('100%')
       .padding(12)
-      .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THICK)
-      .backgroundColor(`${this.currentTheme.colors.surface}DD`)
-      .backdropBlur(20)
+      .backgroundColor(this.currentTheme.colors.surface)
       .borderRadius(16)
       .border({ width: 1, color: `${this.currentTheme.colors.border}60` })
       .shadow({
@@ -277,9 +203,7 @@ struct Help {
         .fontSize(12)
         .fontColor(this.currentTheme.colors.text)
         .padding({ left: 8, right: 8, top: 4, bottom: 4 })
-        .backgroundBlurStyle(BlurStyle.COMPONENT_THICK)
         .backgroundColor(this.currentTheme.editor.background)
-        .backdropBlur(10)
         .borderRadius(8)
         .border({ width: 1, color: this.currentTheme.colors.border })
       Text(desc)

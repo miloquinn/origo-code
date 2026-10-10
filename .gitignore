@@ -17,6 +17,7 @@
 # Test files
 **/.test
 /.appanalyzer
+__pycache__/
 
 # Project specific
 /LookLess-master/
@@ -44,6 +45,10 @@ secrets.json
 # Internal development documentation (keep local only)
 CLAUDE.md
 docs/
+!/docs/
+/docs/*
+!/docs/ARCHITECTURE.md
+!/docs/EXTENSIONS.md
 harmonyos-knowledge/
 harmonyos-knowledge-bot/
 
@@ -81,3 +86,4 @@ test_compile.bat
 .DS_Store
 /Users/
 /SIGNING_FIX_GUIDE.md
+/.signing.local.json

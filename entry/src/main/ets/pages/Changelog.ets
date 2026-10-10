@@ -2,6 +2,7 @@
  * 更新日志页 - 液态玻璃设计
  * 展示离线版本更新内容
  */
+import { NativePage } from '../components/NativePage';
 import { router } from '@kit.ArkUI';
 import { ThemeService, Theme } from '../services/ThemeService';
 
@@ -25,8 +26,21 @@ struct Changelog {
   @StorageProp('topRectHeight') topRectHeight: number = 0;
   @StorageProp('bottomRectHeight') bottomRectHeight: number = 0;
 
+  private removeThemeListener?: () => void;
   private themeService: ThemeService = ThemeService.getInstance();
   private releases: ReleaseNote[] = [
+    {
+      version: '4.1.0',
+      date: '2026-10-10',
+      highlight: '原生鸿蒙工作区',
+      items: [
+        '采用原生鸿蒙导航、菜单和沉浸光感悬浮导航栏',
+        '页面背景延伸至底部手势区，适配深浅色和跟随系统',
+        '统一使用实时语法高亮编辑器，收起键盘即可阅读',
+        '手机与平板采用自适应工作区布局',
+        '建立扩展命令与语言服务接口，内置文本处理扩展'
+      ]
+    },
     {
       version: '4.0.0',
       date: '2025-12-29',
@@ -42,9 +56,15 @@ struct Changelog {
   ];
 
   aboutToAppear() {
-    this.themeService.onThemeChange((theme: Theme) => {
+    this.removeThemeListener?.();
+    this.removeThemeListener = this.themeService.onThemeChange((theme: Theme) => {
       this.currentTheme = theme;
     });
+  }
+
+  aboutToDisappear() {
+    this.removeThemeListener?.();
+    this.removeThemeListener = undefined;
   }
 
   private goBack() {
@@ -57,175 +77,28 @@ struct Changelog {
 
   build() {
     Stack() {
-      // 渐变背景
-      Column()
-        .width('100%')
-        .height('100%')
-        .linearGradient({
-          angle: 145,
-          colors: [
-            [this.currentTheme.colors.background, 0.0],
-            [this.currentTheme.colors.surface, 0.5],
-            [this.currentTheme.colors.background, 1.0]
-          ]
-        })
+      NativePage({ title: $r('app.string.changelog_title'), theme: this.currentTheme, content: () => { this.notesContent(); } })
+    }.width('100%').height('100%')
+  }
 
-      // 装饰性光晕
-      Circle()
-        .width(280)
-        .height(280)
-        .fill(`${this.currentTheme.colors.primary}15`)
-        .position({ x: '85%', y: '8%' })
-        .blur(70)
-
-      Circle()
-        .width(200)
-        .height(200)
-        .fill(`${this.currentTheme.colors.primary}10`)
-        .position({ x: '5%', y: '75%' })
-        .blur(50)
-
-      Column() {
-        // 顶部占位
-        Row()
-          .width('100%')
-          .height(this.topRectHeight > 0 ? this.topRectHeight / 3 : 0)
-
-        // 液态玻璃导航栏
-        Stack() {
-          Row() {
-            Button({ type: ButtonType.Normal }) {
-              Row({ space: 6 }) {
-                Text('←')
-                  .fontSize(16)
-                  .fontColor(this.currentTheme.colors.primary)
-                Text($r('app.string.settings_back'))
-                  .fontSize(15)
-                  .fontColor(this.currentTheme.colors.primary)
-              }
+  @Builder
+  notesContent() {
+    List({ space: 16 }) {
+      ForEach(this.releases, (release: ReleaseNote) => {
+        ListItem() {
+          Column({ space: 12 }) {
+            Text(`v${release.version}`).fontSize(20).fontWeight(FontWeight.Medium).fontColor(this.currentTheme.colors.text)
+            Text(release.date).fontSize(12).fontColor(this.currentTheme.colors.textSecondary)
+            if (release.highlight) {
+              Text(release.highlight).fontSize(14).fontColor(this.currentTheme.colors.primary)
             }
-            .height(36)
-            .padding({ left: 12, right: 12 })
-            .backgroundColor(Color.Transparent)
-            .onClick(() => this.goBack())
-
-            Text($r('app.string.changelog_title'))
-              .fontSize(18)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(this.currentTheme.colors.text)
-              .layoutWeight(1)
-              .textAlign(TextAlign.Center)
-
-            Row().width(60)
-          }
-          .width('100%')
-          .height(56)
-          .padding({ left: 8, right: 8 })
+            ForEach(release.items, (item: string) => {
+              Text(item).fontSize(14).lineHeight(22).fontColor(this.currentTheme.colors.text)
+            }, (item: string) => item)
+          }.width('100%').padding(20).borderRadius(16).alignItems(HorizontalAlign.Start)
+            .backgroundColor(this.currentTheme.colors.surface)
         }
-        .width('100%')
-        .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THICK)
-        .backgroundColor(`${this.currentTheme.colors.surface}CC`)
-        .backdropBlur(20)
-        .border({ width: { bottom: 0.5 }, color: `${this.currentTheme.colors.border}80` })
-
-        // 更新日志列表
-        Scroll() {
-          Column({ space: 16 }) {
-            ForEach(this.releases, (release: ReleaseNote) => {
-              Stack() {
-                // 主内容
-                Column({ space: 10 }) {
-                  Row({ space: 10 }) {
-                    Column({ space: 2 }) {
-                      Text(`v${release.version}`)
-                        .fontSize(16)
-                        .fontColor(this.currentTheme.colors.text)
-                        .fontWeight(FontWeight.Medium)
-                      Text(release.date)
-                        .fontSize(11)
-                        .fontColor(this.currentTheme.colors.textSecondary)
-                        .opacity(0.6)
-                    }
-                    .layoutWeight(1)
-
-                    if (release.highlight) {
-                      Text(release.highlight)
-                        .fontSize(11)
-                        .fontColor(this.currentTheme.colors.primary)
-                        .padding({ left: 8, right: 8, top: 4, bottom: 4 })
-                        .backgroundBlurStyle(BlurStyle.COMPONENT_THICK)
-                        .backgroundColor(`${this.currentTheme.colors.primary}25`)
-                        .backdropBlur(10)
-                        .borderRadius(10)
-                        .border({ width: 1, color: `${this.currentTheme.colors.primary}40` })
-                    }
-                  }
-
-                  Column({ space: 6 }) {
-                    ForEach(release.items, (item: string) => {
-                      Row({ space: 8 }) {
-                        Text('•')
-                          .fontSize(12)
-                          .fontColor(this.currentTheme.colors.primary)
-                        Text(item)
-                          .fontSize(13)
-                          .fontColor(this.currentTheme.colors.text)
-                          .layoutWeight(1)
-                      }
-                    }, (item: string) => item)
-                  }
-                }
-                .width('100%')
-                .padding(14)
-
-                // 高光层
-                Column()
-                  .width('100%')
-                  .height('100%')
-                  .borderRadius(16)
-                  .linearGradient({
-                    angle: 135,
-                    colors: [
-                      ['rgba(255, 255, 255, 0.12)', 0.0],
-                      ['rgba(255, 255, 255, 0.02)', 0.5],
-                      ['rgba(255, 255, 255, 0)', 1.0]
-                    ]
-                  })
-                  .hitTestBehavior(HitTestMode.None)
-              }
-              .width('100%')
-              .backgroundBlurStyle(BlurStyle.COMPONENT_ULTRA_THICK)
-              .backgroundColor(`${this.currentTheme.colors.surface}DD`)
-              .backdropBlur(20)
-              .borderRadius(16)
-              .border({
-                width: 1,
-                color: `${this.currentTheme.colors.border}60`
-              })
-              .shadow({
-                radius: 20,
-                color: `${this.currentTheme.colors.primary}20`,
-                offsetX: 0,
-                offsetY: 6
-              })
-            }, (release: ReleaseNote) => release.version)
-          }
-          .width('100%')
-          .padding(16)
-        }
-        .layoutWeight(1)
-        .width('100%')
-
-        // 底部占位
-        Row()
-          .width('100%')
-          .height(this.bottomRectHeight > 0 ? this.bottomRectHeight / 3 : 0)
-      }
-      .width('100%')
-      .height('100%')
-    }
-    .width('100%')
-    .height('100%')
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+      }, (release: ReleaseNote) => release.version)
+    }.width('100%').height('100%').padding(16).scrollBar(BarState.Auto)
   }
 }

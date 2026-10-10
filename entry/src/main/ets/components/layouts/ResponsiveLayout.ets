@@ -1,18 +1,18 @@
 /**
  * 响应式布局包装器
- * 根据断点自动切换移动端/桌面端布局
+ * 一套原生工作区按窗口宽度切换页签与侧栏布局。
  */
-import { BreakpointService, Breakpoint } from '../../services/BreakpointService';
 import { FileItem } from '../../services/FileManagerService';
 import { Theme } from '../../services/ThemeService';
 import { FileTab } from '../../models/FileTabModel';
 import { WorkspaceSearchResult } from '../../models/WorkspaceSearchModel';
 import webview from '@ohos.web.webview';
-import { MobileLayout } from './MobileLayout';
-import { DesktopLayout } from './DesktopLayout';
+import { NativeWorkspace } from './NativeWorkspace';
+import { CommandDescriptor } from '../../core/extensions/CommandRegistry';
 
 // 编辑器状态接口
 export interface EditorState {
+  extensionCommands: CommandDescriptor[];
   // 多标签状态
   tabs: FileTab[];
   currentTabId: string;
@@ -63,22 +63,19 @@ export interface EditorState {
   replaceText: string;
   searchResults: number[];
   currentSearchIndex: number;
-  isPreviewMode: boolean;
   fontSize: number;
   lineHeight: number;
   showLineNumbers: boolean;
-  editorScale: number;
 
   // 避让区高度
   topRectHeight: number;
   bottomRectHeight: number;
 
-  // Web控制器
-  webController: webview.WebviewController;
 }
 
 // 回调函数接口
 export interface EditorCallbacks {
+  onExecuteExtensionCommand: (id: string) => void;
   // 文件操作
   onFileClick: (file: FileItem) => void;
   onNewFile: () => void;
@@ -93,6 +90,7 @@ export interface EditorCallbacks {
   // 工具栏操作
   onToggleFileBrowser: () => void;
   onOpenSettings: () => void;
+  onEditorPreferencesChange: () => void;
   onRunCode: () => void;
   onToggleRunConfigPanel: () => void;
   onRunLanguageChange: (language: string) => void;
@@ -107,7 +105,6 @@ export interface EditorCallbacks {
   onWorkspaceSearchOpenResult: (result: WorkspaceSearchResult) => void;
   onFormatCode: () => void;
   onToggleSearchBar: () => void;
-  onTogglePreviewMode: () => void;
   onOpenTemplateDialog: () => void;
   onSaveFile: () => void;
   onOpenFile: () => void;
@@ -132,6 +129,7 @@ export interface EditorCallbacks {
   onCloseConsole: () => void;
   onClearConsole: () => void;
   onCopyConsole: () => void;
+  onConsoleMessage: (message: string, level: number) => void;
 
   // 移动端抽屉操作
   onToggleLeftDrawer: (show: boolean) => void;
@@ -144,46 +142,29 @@ export interface EditorCallbacks {
 
 @Component
 export struct ResponsiveLayout {
-  @Prop breakpointService: BreakpointService;
-  @State currentBreakpoint: Breakpoint = 'sm';
-  @State isMobile: boolean = false;
+  @State compact: boolean = true;
 
   // 编辑器状态和回调
   @Prop state: EditorState;
   @Prop callbacks: EditorCallbacks;
-  private removeBreakpointListener?: () => void;
-
-  aboutToAppear() {
-    this.currentBreakpoint = this.breakpointService.getCurrentBreakpoint();
-    this.isMobile = this.breakpointService.isMobile();
-
-    this.removeBreakpointListener?.();
-    this.removeBreakpointListener = this.breakpointService.onChange((breakpoint: Breakpoint) => {
-      this.currentBreakpoint = breakpoint;
-      this.isMobile = this.breakpointService.isMobile();
-    });
-  }
-
-  aboutToDisappear() {
-    this.removeBreakpointListener?.();
-    this.removeBreakpointListener = undefined;
-  }
+  // Native controllers are identities; copying them through @Prop invalidates the binding.
+  webController: webview.WebviewController = new webview.WebviewController();
 
   build() {
-    if (this.isMobile) {
-      // 移动端布局 - 传递 state
-      MobileLayout({
+    Column() {
+      NativeWorkspace({
         state: this.state,
         callbacks: this.callbacks,
-        breakpointService: this.breakpointService
+        webController: this.webController,
+        compact: this.compact
       })
-    } else {
-      // 桌面端布局 - 传递 state
-      DesktopLayout({
-        state: this.state,
-        callbacks: this.callbacks,
-        breakpointService: this.breakpointService
-      })
-    }
+    }.width('100%').height('100%')
+    .onAreaChange((_old: Area, area: Area) => {
+      const compact = Number(area.width) < 840;
+      if (compact !== this.compact) {
+        this.compact = compact;
+        if (!compact && !this.state.showFileBrowser) { this.callbacks.onToggleFileBrowser(); }
+      }
+    })
   }
 }

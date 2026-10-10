@@ -1,14 +1,17 @@
-import { AbilityConstant, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
+import { AbilityConstant, Configuration, ConfigurationConstant, UIAbility, Want } from '@kit.AbilityKit';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { window } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
+import { SystemBarService } from '../services/SystemBarService';
+import { ThemeService } from '../services/ThemeService';
 
 const DOMAIN = 0x0000;
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    ThemeService.getInstance().initialize(this.context);
     try {
       this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
     } catch (err) {
@@ -20,6 +23,10 @@ export default class EntryAbility extends UIAbility {
 
   onDestroy(): void {
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onDestroy');
+  }
+
+  onConfigurationUpdate(configuration: Configuration): void {
+    ThemeService.getInstance().updateSystemColorMode(configuration.colorMode);
   }
 
   onWindowStageCreate(windowStage: window.WindowStage): void {
@@ -80,6 +87,7 @@ export default class EntryAbility extends UIAbility {
         hilog.warn(DOMAIN, 'testTag', 'mainWindow is null');
         return;
       }
+      SystemBarService.getInstance().attach(mainWindow);
 
       // 1. 设置窗口全屏布局，让内容延伸到状态栏和导航栏区域
       await mainWindow.setWindowLayoutFullScreen(true);
@@ -119,11 +127,13 @@ export default class EntryAbility extends UIAbility {
   }
 
   onWindowStageDestroy(): void {
+    SystemBarService.getInstance().detach();
     // Main window is destroyed, release UI related resources
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onWindowStageDestroy');
   }
 
   onForeground(): void {
+    ThemeService.getInstance().updateSystemColorMode(this.context.config.colorMode);
     // Ability has brought to foreground
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onForeground');
   }

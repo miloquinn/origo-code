@@ -1,26 +1,31 @@
-/**
- * 系统状态栏颜色管理服务
- * 注意：当前版本仅保留空壳以避免编译错误。
- * HarmonyOS API 对 getLastWindow/getMainWindow 返回 Promise，
- * 若需动态切换系统状态栏颜色，可在 Ability 层使用 window API。
- */
+import { window } from '@kit.ArkUI';
+
 export class SystemBarService {
-  private static instance: SystemBarService | null = null
+  private static instance: SystemBarService = new SystemBarService();
+  private mainWindow?: window.Window;
+  private contentColor: string = '#FFFFFF';
   private constructor() {}
 
-  public static getInstance(): SystemBarService {
-    if (!SystemBarService.instance) {
-      SystemBarService.instance = new SystemBarService()
-    }
-    return SystemBarService.instance
+  static getInstance(): SystemBarService { return SystemBarService.instance; }
+
+  attach(mainWindow: window.Window): void {
+    this.mainWindow = mainWindow;
+    this.apply();
   }
 
-  public setDarkStatusBar(): void {}
-  public setLightStatusBar(): void {}
-  public setCustomStatusBar(
-    _statusBarColor: string,
-    _statusBarContentColor: string,
-    _navigationBarColor: string,
-    _navigationBarContentColor: string
-  ): void {}
+  detach(): void { this.mainWindow = undefined; }
+
+  setDarkStatusBar(): void { this.contentColor = '#FFFFFF'; this.apply(); }
+  setLightStatusBar(): void { this.contentColor = '#000000'; this.apply(); }
+
+  setCustomStatusBar(statusBarColor: string, statusBarContentColor: string,
+    navigationBarColor: string, navigationBarContentColor: string): void {
+    this.mainWindow?.setWindowSystemBarProperties({
+      statusBarColor, statusBarContentColor, navigationBarColor, navigationBarContentColor
+    }).catch((error: Error) => console.error('System bars:', error.message));
+  }
+
+  private apply(): void {
+    this.setCustomStatusBar('#00000000', this.contentColor, '#00000000', this.contentColor);
+  }
 }

@@ -3,8 +3,13 @@
  * 统一维护：扩展名 -> language、language -> 默认后缀
  */
 
+interface LanguageAssociation { registration: number; language: string; }
+
 export class LanguageRegistryService {
   private static instance: LanguageRegistryService | null = null;
+  private associations: Map<string, LanguageAssociation[]> = new Map();
+  private nextRegistration: number = 0;
+  private preferredExtensions: Map<string, PreferredExtension[]> = new Map();
 
   private readonly extensionToLanguage: Record<string, string> = {
     'txt': 'text',
@@ -55,6 +60,33 @@ export class LanguageRegistryService {
 
   private constructor() {}
 
+  public registerExtensions(language: string, extensions: string[]): () => void {
+    const registration = ++this.nextRegistration;
+    const normalizedLanguage = this.normalizeLanguage(language);
+    const keys = new Set(extensions.map((extension: string) => extension.replace(/^\./, '').toLowerCase()));
+    keys.delete('');
+    const first = Array.from(keys)[0];
+    if (first) {
+      const preferred = this.preferredExtensions.get(normalizedLanguage) || [];
+      preferred.push({ registration, suffix: '.' + first });
+      this.preferredExtensions.set(normalizedLanguage, preferred);
+    }
+    keys.forEach((key: string) => {
+      const entries = this.associations.get(key) || [];
+      entries.push({ registration, language: normalizedLanguage });
+      this.associations.set(key, entries);
+    });
+    return (): void => {
+      const preferred = this.preferredExtensions.get(normalizedLanguage) || [];
+      this.preferredExtensions.set(normalizedLanguage,
+        preferred.filter((entry: PreferredExtension) => entry.registration !== registration));
+      keys.forEach((key: string) => {
+        const entries = this.associations.get(key) || [];
+        this.associations.set(key, entries.filter((entry: LanguageAssociation) => entry.registration !== registration));
+      });
+    };
+  }
+
   public static getInstance(): LanguageRegistryService {
     if (!LanguageRegistryService.instance) {
       LanguageRegistryService.instance = new LanguageRegistryService();
@@ -82,11 +114,15 @@ export class LanguageRegistryService {
       return 'text';
     }
     const normalized = extension.replace(/^\./, '').toLowerCase();
-    return this.extensionToLanguage[normalized] || 'text';
+    const overrides = this.associations.get(normalized);
+    return overrides && overrides.length > 0 ? overrides[overrides.length - 1].language :
+      (this.extensionToLanguage[normalized] || 'text');
   }
 
   public getPreferredSuffix(language: string): string {
     const normalizedLanguage = this.normalizeLanguage(language);
+    const preferred = this.preferredExtensions.get(normalizedLanguage);
+    if (preferred && preferred.length > 0) { return preferred[preferred.length - 1].suffix; }
     return this.languageToSuffix[normalizedLanguage] || '.txt';
   }
 
@@ -98,3 +134,5 @@ export class LanguageRegistryService {
     return normalized || 'text';
   }
 }
+
+interface PreferredExtension { registration: number; suffix: string; }

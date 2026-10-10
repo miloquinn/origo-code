@@ -22,169 +22,71 @@ export struct RunConfigPanel {
   onTimeoutChange?: (value: string) => void;
   onToggleForceRemoteForJs?: (isOn: boolean) => void;
 
+  private presets: string[] = ['fast', 'standard', 'extended'];
+  private presetLabels: string[] = ['快速', '标准', '扩展'];
+
   build() {
-    Column({ space: 10 }) {
-      Row() {
-        Column({ space: 2 }) {
-          Text('运行配置')
-            .fontSize(14)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(this.theme.colors.text)
-          Text('支持多语言远程执行，JavaScript 可切换本地引擎')
-            .fontSize(11)
-            .fontColor(this.theme.colors.textSecondary)
-            .opacity(0.8)
-        }
-        .alignItems(HorizontalAlign.Start)
+    Column({ space: 16 }) {
+      Text('支持多语言远程执行，JavaScript 可切换本地引擎')
+        .fontSize(13).fontColor(this.theme.colors.textSecondary).width('100%')
+      Row({ space: 12 }) {
+        Text('运行语言').fontSize(16).fontColor(this.theme.colors.text)
         Blank()
-        Text(`${this.runTimeoutMs}ms`)
-          .fontSize(11)
-          .fontColor(this.theme.colors.primary)
-          .padding({ left: 8, right: 8, top: 3, bottom: 3 })
-          .backgroundColor(`${this.theme.colors.primary}18`)
-          .borderRadius(999)
-      }
-      .width('100%')
-
-      Scroll() {
-        Row({ space: 8 }) {
-          ForEach(this.getLanguageOptions(), (option: string) => {
-            Button(this.getLanguageLabel(option))
-              .height(34)
-              .padding({ left: 10, right: 10 })
-              .fontSize(12)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(this.runLanguage === option ? Color.White : this.theme.colors.text)
-              .backgroundColor(this.runLanguage === option ? this.theme.colors.primary : this.theme.editor.background)
-              .borderRadius(10)
-              .border({
-                width: 1,
-                color: this.runLanguage === option ? this.theme.colors.primary : this.theme.colors.border
-              })
-              .onClick(() => {
-                this.onLanguageChange?.(option);
-              })
-          }, (option: string) => option)
-        }
-      }
-      .scrollable(ScrollDirection.Horizontal)
-      .scrollBar(BarState.Off)
-      .width('100%')
-
-      Row({ space: 8 }) {
-        Text('预设')
-          .fontSize(12)
-          .fontColor(this.theme.colors.textSecondary)
-        this.buildPresetChip('fast', '快速')
-        this.buildPresetChip('standard', '标准')
-        this.buildPresetChip('extended', '扩展')
-      }
-      .width('100%')
-
-      Row({ space: 8 }) {
-        TextInput({ placeholder: '运行参数，例如: -v "hello world"', text: this.runArgs })
-          .layoutWeight(1)
-          .height(40)
-          .fontSize(13)
-          .fontColor(this.theme.colors.text)
-          .placeholderColor(this.theme.colors.textSecondary)
-          .backgroundColor(this.theme.editor.background)
-          .borderRadius(10)
-          .border({ width: 1, color: this.theme.colors.border })
-          .padding({ left: 10, right: 10 })
-          .onChange((value: string) => {
-            this.onArgsChange?.(value);
-          })
-
-        TextInput({ placeholder: '超时(ms)', text: `${this.runTimeoutMs}` })
-          .width(106)
-          .height(40)
-          .fontSize(13)
-          .fontColor(this.theme.colors.text)
-          .placeholderColor(this.theme.colors.textSecondary)
-          .backgroundColor(this.theme.editor.background)
-          .borderRadius(10)
-          .border({ width: 1, color: this.theme.colors.border })
-          .padding({ left: 10, right: 10 })
-          .onChange((value: string) => {
-            this.onTimeoutChange?.(value);
-          })
-      }
-      .width('100%')
-
-      Row() {
-        Text('JavaScript 强制远程执行')
-          .fontSize(13)
-          .fontColor(this.theme.colors.text)
+        Select(this.getLanguageOptions().map((language: string): SelectOption => {
+          return { value: this.getLanguageLabel(language) };
+        }))
+          .selected(this.getLanguageOptions().indexOf(this.runLanguage))
+          .value(this.getLanguageLabel(this.runLanguage))
+          .onSelect((index: number) => { this.onLanguageChange?.(this.getLanguageOptions()[index]); })
+      }.width('100%')
+      Row({ space: 12 }) {
+        Text('运行预设').fontSize(16).fontColor(this.theme.colors.text)
         Blank()
+        Select(this.presetLabels.map((label: string): SelectOption => { return { value: label }; }))
+          .selected(this.presets.indexOf(this.runPreset))
+          .value(this.getPresetLabel())
+          .onSelect((index: number) => { this.onPresetChange?.(this.presets[index]); })
+      }.width('100%')
+      Column({ space: 8 }) {
+        Text('运行参数').fontSize(13).fontColor(this.theme.colors.textSecondary)
+        TextInput({ placeholder: '例如：-v "hello world"', text: this.runArgs })
+          .fontSize(14).fontColor(this.theme.colors.text).backgroundColor(this.theme.colors.surface)
+          .onChange((value: string) => { this.onArgsChange?.(value); })
+      }.width('100%').alignItems(HorizontalAlign.Start)
+      Row({ space: 12 }) {
+        Text('超时（毫秒）').fontSize(16).fontColor(this.theme.colors.text)
+        Blank()
+        TextInput({ text: `${this.runTimeoutMs}`, placeholder: '15000' })
+          .width(120).type(InputType.Number).fontSize(14)
+          .fontColor(this.theme.colors.text).backgroundColor(this.theme.colors.surface)
+          .onChange((value: string) => { this.onTimeoutChange?.(value); })
+      }.width('100%')
+      Row({ space: 12 }) {
+        Text('JavaScript 强制远程执行').fontSize(15).fontColor(this.theme.colors.text).layoutWeight(1)
         Toggle({ type: ToggleType.Switch, isOn: this.forceRemoteForJs })
           .selectedColor(this.theme.colors.primary)
-          .onChange((isOn: boolean) => {
-            this.onToggleForceRemoteForJs?.(isOn);
-          })
-      }
-      .width('100%')
-      .padding({ left: 2, right: 2 })
-
-      TextArea({ text: this.runStdin, placeholder: '标准输入 stdin（可选）' })
-        .width('100%')
-        .height(84)
-        .fontSize(13)
-        .fontColor(this.theme.colors.text)
-        .placeholderColor(this.theme.colors.textSecondary)
-        .backgroundColor(this.theme.editor.background)
-        .borderRadius(10)
-        .border({ width: 1, color: this.theme.colors.border })
-        .padding({ left: 10, right: 10, top: 8, bottom: 8 })
-        .onChange((value: string) => {
-          this.onStdinChange?.(value);
-        })
-    }
-    .width('100%')
-    .padding(12)
-    .backgroundColor(this.theme.colors.surface)
-    .border({ width: 1, color: `${this.theme.colors.border}CC` })
-    .borderRadius(14)
-    .shadow({
-      radius: 10,
-      color: 'rgba(0,0,0,0.08)',
-      offsetX: 0,
-      offsetY: 3
-    })
-    .transition(TransitionEffect.OPACITY.animation({ duration: 220, curve: Curve.EaseInOut })
-      .combine(TransitionEffect.translate({ y: -8 })))
+          .onChange((isOn: boolean) => { this.onToggleForceRemoteForJs?.(isOn); })
+      }.width('100%')
+      Column({ space: 8 }) {
+        Text('标准输入').fontSize(13).fontColor(this.theme.colors.textSecondary)
+        TextArea({ text: this.runStdin, placeholder: 'stdin（可选）' })
+          .width('100%').height(120).fontSize(14).fontColor(this.theme.colors.text)
+          .backgroundColor(this.theme.colors.surface)
+          .onChange((value: string) => { this.onStdinChange?.(value); })
+      }.width('100%').alignItems(HorizontalAlign.Start)
+    }.width('100%').padding(8).alignItems(HorizontalAlign.Start)
   }
 
   private getLanguageOptions(): string[] {
-    if (this.runLanguageOptions.length > 0) {
-      return this.runLanguageOptions;
-    }
-    return ['auto'];
+    return this.runLanguageOptions.length > 0 ? this.runLanguageOptions : ['auto'];
+  }
+
+  private getPresetLabel(): string {
+    const index = this.presets.indexOf(this.runPreset);
+    return index >= 0 ? this.presetLabels[index] : '自定义';
   }
 
   private getLanguageLabel(language: string): string {
-    if (language === 'auto') {
-      return '自动';
-    }
-    return language.toUpperCase();
-  }
-
-  @Builder
-  private buildPresetChip(key: string, label: string) {
-    Button(label)
-      .height(30)
-      .padding({ left: 10, right: 10 })
-      .fontSize(12)
-      .fontWeight(FontWeight.Medium)
-      .fontColor(this.runPreset === key ? Color.White : this.theme.colors.text)
-      .backgroundColor(this.runPreset === key ? this.theme.colors.primary : this.theme.editor.background)
-      .borderRadius(999)
-      .border({
-        width: 1,
-        color: this.runPreset === key ? this.theme.colors.primary : this.theme.colors.border
-      })
-      .onClick(() => {
-        this.onPresetChange?.(key);
-      })
+    return language === 'auto' ? '自动' : language.toUpperCase();
   }
 }

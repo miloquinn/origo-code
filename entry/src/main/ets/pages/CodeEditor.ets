@@ -1,8 +1,15 @@
+import { DocumentStore } from '../core/document/DocumentStore';
+import { DocumentSnapshot } from '../core/document/TextDocument';
+import { ExtensionHost } from '../core/extensions/ExtensionHost';
+import { ExtensionWorkspace } from '../core/extensions/ExtensionApi';
+import { CommandDescriptor } from '../core/extensions/CommandRegistry';
+import { TextToolsExtension } from '../extensions/TextToolsExtension';
+import { BusinessError } from '@kit.BasicServicesKit';
 /**
  * xxCode 主编辑器页面
  * 简化版代码编辑器，支持新建、打开、保存文件
  */
-import { router, window, curves } from '@kit.ArkUI';
+import { router, window } from '@kit.ArkUI';
 import { picker } from '@kit.CoreFileKit';
 import { fileIo } from '@kit.CoreFileKit';
 import { common } from '@kit.AbilityKit';
@@ -24,7 +31,6 @@ import { TabBar } from '../components/TabBar';
 import { FileBrowser } from '../components/FileBrowser';
 import { NewFileDialog } from '../components/NewFileDialog';
 import { TemplateDialog } from '../components/TemplateDialog';
-import { CodeEditorView } from '../components/CodeEditorView';
 import { DrawerPanel } from '../components/DrawerPanel';
 import { MobileMenu } from '../components/MobileMenu';
 import { BottomSheet } from '../components/BottomSheet';
@@ -110,11 +116,9 @@ struct CodeEditor {
   @State currentTheme: Theme = ThemeService.getInstance().getCurrentTheme();
   @State currentBreakpoint: Breakpoint = 'sm';
   @State showFileTypeMenu: boolean = false;
-  @State isPreviewMode: boolean = false; // 预览模式（显示高亮）
   @State fontSize: number = 14; // 字体大小
   @State lineHeight: number = 22; // 行高
   @State showLineNumbers: boolean = true; // 是否显示行号
-  @State editorScale: number = 1; // 编辑器缩放
   @State workspacePath: string = '';
   
   // 搜索替换状态
@@ -130,9 +134,6 @@ struct CodeEditor {
 
   // 用于强制刷新布局的计数器
   @State layoutRefreshCounter: number = 0;
-  
-  // 动画曲线
-  private springCurve: ICurve = curves.springMotion(0.6, 0.8);
   
   // 对话框控制器
   private newFileDialogController: CustomDialogController = new CustomDialogController({
@@ -214,6 +215,8 @@ struct CodeEditor {
   private fileManager: FileManagerService = FileManagerService.getInstance();
   private removeThemeListener?: () => void;
   private removeBreakpointListener?: () => void;
+  private extensionHost?: ExtensionHost;
+  @State extensionCommands: CommandDescriptor[] = [];
 
   async aboutToAppear() {
     this.context = this.getUIContext().getHostContext() as common.UIAbilityContext;
@@ -236,6 +239,7 @@ struct CodeEditor {
     }
     
     // 注册断点系统
+    this.initializeExtensions();
     this.breakpointService.register();
     this.currentBreakpoint = this.breakpointService.getCurrentBreakpoint();
     // 初始时根据当前断点立即应用布局，避免抽屉宽度为 0 导致无法显示
@@ -326,6 +330,8 @@ struct CodeEditor {
   }
 
   aboutToDisappear() {
+    this.extensionHost?.dispose();
+    this.extensionHost = undefined;
     this.saveRunConfigPreferences();
     this.removeThemeListener?.();
     this.removeThemeListener = undefined;
@@ -335,6 +341,7 @@ struct CodeEditor {
   }
   
   onPageShow() {
+    this.initializeExtensions();
     // 从设置页面返回时重新加载字体大小
     this.loadFontSize();
     // 处理待打开的文件和模板
@@ -768,13 +775,44 @@ struct CodeEditor {
     this.content = newContent;
     this.isModified = true;
     // 更新行数
-    this.lineCount = newContent.split('\n').length;
+    this.lineCount = DocumentStore.getInstance().get(this.currentTabId)?.document.getLineCount() ??
+      newContent.split('\n').length;
     // 保存到当前标签
     this.saveCurrentTabState();
   }
 
+  private initializeExtensions(): void {
+    if (this.extensionHost) { return; }
+    const workspace: ExtensionWorkspace = {
+      getActiveDocument: (): DocumentSnapshot | undefined => {
+        if (!this.currentTabId) { return undefined; }
+        return DocumentStore.getInstance().open(this.currentTabId, this.language, this.content).document.snapshot();
+      },
+      onDocumentChanged: (snapshot: DocumentSnapshot): void => {
+        if (snapshot.uri === this.currentTabId) { this.onContentChange(snapshot.text); }
+      }
+    };
+    this.extensionHost = new ExtensionHost(workspace);
+    this.extensionHost.activate(new TextToolsExtension());
+    this.extensionCommands = this.extensionHost.commands.list();
+  }
+
+  private async executeExtensionCommand(id: string): Promise<void> {
+    this.initializeExtensions();
+    const host = this.extensionHost;
+    if (!host) { return; }
+    try {
+      await host.commands.execute(id);
+      this.showToast('命令已执行');
+    } catch (error) {
+      const failure = error as BusinessError;
+      this.showToast(failure.message || '扩展命令执行失败');
+    }
+  }
+
   private buildEditorState(): EditorState {
     return {
+      extensionCommands: this.extensionCommands,
       // 多标签状态
       tabs: this.tabs,
       currentTabId: this.currentTabId,
@@ -825,23 +863,20 @@ struct CodeEditor {
       replaceText: this.replaceText,
       searchResults: this.searchResults,
       currentSearchIndex: this.currentSearchIndex,
-      isPreviewMode: this.isPreviewMode,
       fontSize: this.fontSize,
       lineHeight: this.lineHeight,
       showLineNumbers: this.showLineNumbers,
-      editorScale: this.editorScale,
 
       // 避让区高度
       topRectHeight: this.topRectHeight,
       bottomRectHeight: this.bottomRectHeight,
 
-      // Web控制器
-      webController: this.webController
     };
   }
 
   private buildEditorCallbacks(): EditorCallbacks {
     return {
+      onExecuteExtensionCommand: (id: string): void => { this.executeExtensionCommand(id); },
       // 文件操作
       onFileClick: (file: FileItem): void => {
         this.openInternalFile(file);
@@ -874,6 +909,9 @@ struct CodeEditor {
       onOpenSettings: (): void => {
         this.openSettings();
       },
+      onEditorPreferencesChange: (): void => {
+        this.loadFontSize();
+      },
       onRunCode: (): void => {
         this.runCode();
       },
@@ -901,7 +939,9 @@ struct CodeEditor {
         if (Number.isNaN(parsed)) {
           return;
         }
-        this.runTimeoutMs = Math.max(1000, Math.min(60000, parsed));
+        const timeout = Math.max(1000, Math.min(60000, parsed));
+        if (timeout === this.runTimeoutMs) { return; }
+        this.runTimeoutMs = timeout;
         this.runPreset = 'custom';
         this.saveRunConfigPreferences();
       },
@@ -931,20 +971,6 @@ struct CodeEditor {
         }, () => {
           this.showSearchBar = !this.showSearchBar;
         });
-      },
-      onTogglePreviewMode: (): void => {
-        this.getUIContext().animateTo({
-          duration: 300,
-          curve: this.springCurve
-        }, () => {
-          this.isPreviewMode = !this.isPreviewMode;
-          this.editorScale = this.isPreviewMode ? 0.98 : 1;
-        });
-        setTimeout(() => {
-          this.getUIContext().animateTo({ duration: 200 }, () => {
-            this.editorScale = 1;
-          });
-        }, 100);
       },
       onOpenTemplateDialog: (): void => {
         this.openTemplateDialog();
@@ -1022,19 +1048,22 @@ struct CodeEditor {
       // 菜单操作
       onMenuAction: (action: string): void => {
         this.handleMenuAction(action);
+      },
+      onConsoleMessage: (message: string, level: number): void => {
+        const prefix = level === 4 ? '[Error] ' : (level === 3 ? '[Warn] ' : '[Log] ');
+        this.consoleLogs.push(prefix + message);
       }
     };
   }
 
   build() {
-    // 使用响应式布局 - 使用 key 强制重新渲染
+    // Keep the native editor and local runner mounted when toolbar state changes.
     Stack() {
       ResponsiveLayout({
-        breakpointService: this.breakpointService,
         callbacks: this.buildEditorCallbacks(),
-        state: this.buildEditorState()
+        state: this.buildEditorState(),
+        webController: this.webController
       })
-      .key(`layout_${this.layoutRefreshCounter}_${this.isMobileMode}`)
     }
     .width('100%')
     .height('100%')
@@ -1471,7 +1500,7 @@ struct CodeEditor {
     // 2. JavaScript 使用本地执行（可切换远程）
     if (useLocalJsRuntime) {
       this.consoleLogs.push('[System] Using local JavaScript engine...');
-      this.executeLocalJavaScript(runStart);
+      await this.executeLocalJavaScript(runStart);
       return;
     }
 
@@ -1569,7 +1598,8 @@ struct CodeEditor {
   /**
    * 本地执行 JavaScript 代码
    */
-  private executeLocalJavaScript(startTime: number) {
+  private async executeLocalJavaScript(startTime: number): Promise<void> {
+    this.isExecutingCode = true;
     const args = this.parseRunArgs();
     // 准备沙箱代码
     const sandboxScript = `
@@ -1580,26 +1610,30 @@ struct CodeEditor {
             args: ${JSON.stringify(args)}
           };
           ${this.content}
+          return true;
         } catch (e) {
           console.error('[Runtime Error] ' + e.toString());
           console.error(e.stack || '');
+          return false;
         }
       })();
     `;
 
     // 执行
     try {
-      this.webController.runJavaScript(sandboxScript);
-      this.lastRunExitCode = 0;
+      const result = await this.webController.runJavaScript(sandboxScript);
+      const succeeded = result === 'true';
+      this.lastRunExitCode = succeeded ? 0 : 1;
       this.lastRunDurationMs = Date.now() - startTime;
-      this.consoleLogs.push('[System] Local execution dispatched.');
       this.consoleLogs.push(`[System] Execution completed in ${this.lastRunDurationMs}ms`);
-      this.appendRunHistory(true, this.lastRunDurationMs);
+      this.appendRunHistory(succeeded, this.lastRunDurationMs);
     } catch (e) {
       this.lastRunExitCode = 1;
       this.lastRunDurationMs = Date.now() - startTime;
       this.consoleLogs.push('[System] Execution failed: ' + JSON.stringify(e));
       this.appendRunHistory(false, this.lastRunDurationMs);
+    } finally {
+      this.isExecutingCode = false;
     }
   }
 
@@ -1647,20 +1681,6 @@ struct CodeEditor {
         }, () => {
           this.showSearchBar = true;
         });
-        break;
-      case 'preview':
-        this.getUIContext().animateTo({
-          duration: 300,
-          curve: this.springCurve
-        }, () => {
-          this.isPreviewMode = !this.isPreviewMode;
-          this.editorScale = this.isPreviewMode ? 0.98 : 1;
-        });
-        setTimeout(() => {
-          this.getUIContext().animateTo({ duration: 200 }, () => {
-            this.editorScale = 1;
-          });
-        }, 100);
         break;
       case 'save':
         this.saveFile();
@@ -1740,9 +1760,6 @@ struct CodeEditor {
       this.isModified = tab.isModified;
       this.language = tab.language;
       this.lineCount = tab.content.split('\n').length;
-      
-      // 强制刷新编辑器
-      this.isPreviewMode = false;
     }
   }
 
@@ -1791,6 +1808,7 @@ struct CodeEditor {
    */
   private removeTab(tabId: string, tabIndex: number) {
     this.tabs.splice(tabIndex, 1);
+    DocumentStore.getInstance().close(tabId);
     
     // 如果关闭的是当前标签，切换到其他标签
     if (tabId === this.currentTabId) {

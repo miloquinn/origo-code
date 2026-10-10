@@ -1,0 +1,524 @@
+/**
+ * 设置页面
+ * 包含字体大小调整、语言切换、版本信息、反馈入口
+ */
+import { router, TextModifier } from '@kit.ArkUI';
+import { HdsListItemCard, SuffixArrow, SuffixText } from '@kit.UIDesignKit';
+import { bundleManager, common, Want } from '@kit.AbilityKit';
+import { preferences } from '@kit.ArkData';
+import { ThemeService, Theme } from '../services/ThemeService';
+import { NativeUIService } from '../services/NativeUIService';
+import pasteboard from '@ohos.pasteboard';
+
+interface DialogResult {
+  index: number;
+}
+
+@Component
+export struct SettingsContent {
+  @Prop @Watch('refreshSettings') active: boolean = true;
+  @Prop bottomInset: number = 0;
+  scroller: Scroller = new Scroller();
+  @StorageProp('bottomRectHeight') bottomRectHeight: number = 0;
+  onEditorPreferencesChange: () => void = () => {};
+
+  @State currentTheme: Theme = ThemeService.getInstance().getCurrentTheme();
+  @State fontSize: number = 14;
+  @State lineHeight: number = 22;
+  @State showLineNumbers: boolean = true;
+  @State themes: Theme[] = [];
+  @State selectedThemeId: string = ThemeService.getInstance().getSelectedThemeId();
+
+  private context: common.UIAbilityContext | null = null;
+  private themeService: ThemeService = ThemeService.getInstance();
+  private removeThemeListener?: () => void;
+
+  @State appVersion: string = '—';
+  @State buildNumber: string = '—';
+  private readonly gitCodeUrl: string = 'https://gitcode.com/KeloYuan/xxCode';
+
+  aboutToAppear() {
+    this.context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    this.removeThemeListener?.();
+    this.removeThemeListener = this.themeService.onThemeChange((theme: Theme) => {
+      this.currentTheme = theme;
+      this.selectedThemeId = this.themeService.getSelectedThemeId();
+    });
+    this.themes = this.themeService.getAllThemes();
+    this.selectedThemeId = this.themeService.getSelectedThemeId();
+    this.refreshSettings();
+    this.loadAppVersion();
+  }
+
+  private async loadAppVersion(): Promise<void> {
+    try {
+      const info = await bundleManager.getBundleInfoForSelf(bundleManager.BundleFlag.GET_BUNDLE_INFO_DEFAULT);
+      this.appVersion = info.versionName;
+      this.buildNumber = info.versionCode.toString();
+    } catch (error) {
+      console.error('读取应用版本失败:', JSON.stringify(error));
+    }
+  }
+
+  aboutToDisappear() {
+    this.removeThemeListener?.();
+    this.removeThemeListener = undefined;
+  }
+
+  private refreshSettings(): void {
+    if (!this.active) { return; }
+    this.currentTheme = this.themeService.getCurrentTheme();
+    this.selectedThemeId = this.themeService.getSelectedThemeId();
+    this.loadEditorPrefs();
+  }
+
+  private async loadEditorPrefs() {
+    try {
+      if (!this.context) return;
+      const store = preferences.getPreferencesSync(this.context, { name: 'settings' });
+      this.fontSize = Math.max(10, Math.min(24, Math.round(store.getSync('fontSize', 14) as number)));
+      const storedLineHeight = store.getSync('lineHeight', this.fontSize + 8) as number;
+      this.lineHeight = Math.max(16, this.fontSize + 4, Math.min(36, Math.round(storedLineHeight)));
+      this.showLineNumbers = store.getSync('showLineNumbers', true) as boolean;
+    } catch (e) {
+      console.error('加载编辑器设置失败:', JSON.stringify(e));
+    }
+  }
+
+  private async saveFontSize(size: number) {
+    try {
+      if (!this.context) return;
+      const store = preferences.getPreferencesSync(this.context, { name: 'settings' });
+      this.fontSize = size;
+      this.lineHeight = Math.max(this.fontSize + 4, this.lineHeight);
+      store.putSync('fontSize', size);
+      store.putSync('lineHeight', this.lineHeight);
+      this.onEditorPreferencesChange();
+      await store.flush();
+    } catch (e) {
+      console.error('保存字体大小失败:', JSON.stringify(e));
+    }
+  }
+
+  private async saveLineHeight(height: number) {
+    try {
+      if (!this.context) return;
+      const store = preferences.getPreferencesSync(this.context, { name: 'settings' });
+      this.lineHeight = Math.max(this.fontSize + 4, height);
+      store.putSync('lineHeight', this.lineHeight);
+      this.onEditorPreferencesChange();
+      await store.flush();
+    } catch (e) {
+      console.error('保存行高失败:', JSON.stringify(e));
+    }
+  }
+
+  private async saveShowLineNumbers(isOn: boolean) {
+    try {
+      if (!this.context) return;
+      const store = preferences.getPreferencesSync(this.context, { name: 'settings' });
+      this.showLineNumbers = isOn;
+      store.putSync('showLineNumbers', isOn);
+      this.onEditorPreferencesChange();
+      await store.flush();
+    } catch (e) {
+      console.error('保存行号设置失败:', JSON.stringify(e));
+    }
+  }
+
+  private selectTheme(themeId: string) {
+    const switched = this.themeService.switchTheme(themeId);
+    if (switched) {
+      this.themeService.saveThemePreference(themeId);
+    }
+  }
+
+  private themeOptions(): SelectOption[] {
+    const options: SelectOption[] = [{ value: '跟随系统' }];
+    this.themes.forEach((theme: Theme) => options.push({ value: theme.name }));
+    return options;
+  }
+
+  private openFeedback() {
+    try {
+      if (!this.context) return;
+      const want: Want = {
+        action: 'ohos.want.action.sendToData',
+        uri: 'mailto:1271791804@qq.com?subject=元代码反馈&body=请描述您的问题或建议：'
+      };
+      this.context.startAbility(want).catch(() => {
+        this.showFeedbackDialog();
+      });
+    } catch (e) {
+      this.showFeedbackDialog();
+    }
+  }
+
+  private showFeedbackDialog() {
+    this.getUIContext().showAlertDialog({
+      title: '反馈方式',
+      message: '请发送邮件至：1271791804@qq.com',
+      confirm: { value: '确定', action: () => {} }
+    });
+  }
+
+  build() {
+    WithTheme({ colorMode: this.currentTheme.id === 'light' || this.currentTheme.id === 'harmony-light' ?
+      ThemeColorMode.LIGHT : ThemeColorMode.DARK }) {
+      Column() {
+        this.settingsContent()
+      }.width('100%').height('100%').backgroundColor(this.currentTheme.colors.background)
+    }
+  }
+
+  @Builder
+  settingsContent() {
+    List({ space: 20, scroller: this.scroller }) {
+      ListItem() { this.buildThemeSection() }
+      ListItem() { this.buildEditorSection() }
+      ListItem() { this.buildNavigationSection() }
+      ListItem() { this.buildLanguageSection() }
+      ListItem() { this.buildAboutSection() }
+      ListItem() { this.buildFeedbackSection() }
+    }
+    .width('100%').constraintSize({ maxWidth: 760 }).height('100%')
+    .padding({ left: 16, right: 16 }).scrollBar(BarState.Auto)
+    .contentStartOffset(16)
+    .contentEndOffset(16 + this.bottomInset + this.getUIContext().px2vp(this.bottomRectHeight))
+    .backgroundColor(this.currentTheme.colors.background)
+  }
+
+  @Builder
+  buildEditorSection() {
+    Column() {
+      Text($r('app.string.settings_editor')).fontSize(13).fontColor(this.currentTheme.colors.textSecondary)
+        .width('100%').padding({ left: 4, bottom: 8 })
+
+      Column() {
+        Row() {
+          Text($r('app.string.settings_font_size')).fontSize(16).fontColor(this.currentTheme.colors.text)
+          Blank()
+          Text(`${this.fontSize} vp`).fontSize(14).fontColor(this.currentTheme.colors.textSecondary)
+        }
+        .width('100%').padding({ left: 12, right: 12, top: 12, bottom: 8 })
+
+        Row({ space: 12 }) {
+          Text('A').fontSize(12).fontColor(this.currentTheme.colors.textSecondary)
+          Slider({ value: this.fontSize, min: 10, max: 24, step: 1 })
+            .layoutWeight(1)
+            .blockColor(this.currentTheme.colors.primary)
+            .trackColor(this.currentTheme.colors.border)
+            .selectedColor(this.currentTheme.colors.primary)
+            .accessibilityText('代码字号')
+            .onChange((value: number, mode: SliderChangeMode) => {
+              this.fontSize = value;
+              this.lineHeight = Math.max(value + 4, this.lineHeight);
+              if (mode === SliderChangeMode.End || mode === SliderChangeMode.Click) { this.saveFontSize(value); }
+            })
+          Text('A').fontSize(20).fontColor(this.currentTheme.colors.textSecondary)
+        }
+        .width('100%').padding({ left: 12, right: 12, bottom: 12 })
+
+        Row() {
+          Text($r('app.string.settings_line_height')).fontSize(16).fontColor(this.currentTheme.colors.text)
+          Blank()
+          Text(`${this.lineHeight} vp`).fontSize(14).fontColor(this.currentTheme.colors.textSecondary)
+        }
+        .width('100%').padding({ left: 12, right: 12, top: 4, bottom: 8 })
+
+        Row({ space: 12 }) {
+          Text('紧凑').fontSize(12).fontColor(this.currentTheme.colors.textSecondary)
+          Slider({ value: this.lineHeight, min: Math.max(16, this.fontSize + 4), max: 36, step: 1 })
+            .layoutWeight(1)
+            .blockColor(this.currentTheme.colors.primary)
+            .trackColor(this.currentTheme.colors.border)
+            .selectedColor(this.currentTheme.colors.primary)
+            .accessibilityText('代码行高')
+            .onChange((value: number, mode: SliderChangeMode) => {
+              this.lineHeight = value;
+              if (mode === SliderChangeMode.End || mode === SliderChangeMode.Click) { this.saveLineHeight(value); }
+            })
+          Text('宽松').fontSize(12).fontColor(this.currentTheme.colors.textSecondary)
+        }
+        .width('100%').padding({ left: 12, right: 12, bottom: 12 })
+
+        Row() {
+          Text($r('app.string.settings_line_numbers')).fontSize(16).fontColor(this.currentTheme.colors.text)
+          Blank()
+          Toggle({ type: ToggleType.Switch, isOn: this.showLineNumbers })
+            .selectedColor(this.currentTheme.colors.primary)
+            .accessibilityText('显示行号')
+            .onChange((isOn: boolean) => { this.saveShowLineNumbers(isOn); })
+        }
+        .width('100%').padding({ left: 12, right: 12, bottom: 12 })
+
+        Column() { this.editorPreview() }
+          .width('100%').padding({ left: 12, right: 12, bottom: 12 })
+      }
+      .width('100%').backgroundColor(this.currentTheme.colors.surface).borderRadius(12).padding(4)
+    }
+    .width('100%').alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  editorPreview() {
+    Row({ space: 12 }) {
+      if (this.showLineNumbers) {
+        Text('1\n2\n3').fontFamily('monospace').fontSize(this.fontSize).lineHeight(this.lineHeight)
+          .fontColor(this.currentTheme.editor.lineNumber).align(Alignment.Top)
+      }
+      Column() {
+        Text() {
+          Span('const ').fontColor(this.currentTheme.syntax.keyword)
+          Span('message').fontColor(this.currentTheme.editor.text)
+          Span(' = ').fontColor(this.currentTheme.syntax.operator)
+          Span("'元代码';").fontColor(this.currentTheme.syntax.string)
+        }.fontFamily('monospace').fontSize(this.fontSize).lineHeight(this.lineHeight)
+          .height(this.lineHeight).width('100%').maxLines(1)
+        Text('// 预览字号、行高和主题').fontColor(this.currentTheme.syntax.comment)
+          .fontFamily('monospace').fontSize(this.fontSize).lineHeight(this.lineHeight)
+          .height(this.lineHeight).width('100%').maxLines(1)
+        Text() {
+          Span('console.log').fontColor(this.currentTheme.syntax.function)
+          Span('(message);').fontColor(this.currentTheme.editor.text)
+        }.fontFamily('monospace').fontSize(this.fontSize).lineHeight(this.lineHeight)
+          .height(this.lineHeight).width('100%').maxLines(1)
+      }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+    }.width('100%').padding(12).alignItems(VerticalAlign.Top)
+      .backgroundColor(this.currentTheme.editor.background).borderRadius(8)
+      .accessibilityText('代码显示预览')
+  }
+
+  @Builder
+  buildThemeSection() {
+    Column({ space: 8 }) {
+      Text($r('app.string.settings_theme')).fontSize(13).fontColor(this.currentTheme.colors.textSecondary)
+        .width('100%').padding({ left: 4 })
+      Row({ space: 12 }) {
+        Column({ space: 4 }) {
+          Text('界面主题').fontSize(16).fontColor(this.currentTheme.colors.text)
+          Text(this.selectedThemeId === 'system' ? `跟随系统 · 当前${this.currentTheme.name}` : '编辑器与界面的配色')
+            .fontSize(12).fontColor(this.currentTheme.colors.textSecondary)
+        }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+        Select(this.themeOptions())
+          .selected(this.selectedThemeId === 'system' ? 0 :
+            this.themes.findIndex((theme: Theme) => theme.id === this.selectedThemeId) + 1)
+          .value(this.selectedThemeId === 'system' ? '跟随系统' : this.currentTheme.name)
+          .fontColor(this.currentTheme.colors.primary)
+          .onSelect((index: number) => this.selectTheme(index === 0 ? 'system' : this.themes[index - 1].id))
+      }.width('100%').padding(16).borderRadius(16).backgroundColor(this.currentTheme.colors.surface)
+    }.width('100%').alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  buildLanguageSection() {
+    Column() {
+      Text($r('app.string.settings_language')).fontSize(13).fontColor(this.currentTheme.colors.textSecondary)
+        .width('100%').padding({ left: 4, bottom: 8 })
+
+      Column() {
+        Row() {
+          Column({ space: 4 }) {
+            Text($r('app.string.settings_language')).fontSize(16).fontColor(this.currentTheme.colors.text)
+            Text('请在系统设置中切换语言\nPlease change language in system settings')
+              .fontSize(12)
+              .fontColor(this.currentTheme.colors.textSecondary)
+              .opacity(0.7)
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+        }
+        .width('100%').padding({ left: 12, right: 12, top: 12, bottom: 12 })
+      }
+      .width('100%').backgroundColor(this.currentTheme.colors.surface).borderRadius(12).padding(4)
+    }
+    .width('100%').alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  buildNavigationSection() {
+    Column() {
+      Text('快捷入口')
+        .fontSize(13)
+        .fontColor(this.currentTheme.colors.textSecondary)
+        .width('100%')
+        .padding({ left: 4, bottom: 8 })
+
+      Column() {
+        this.navigationItem($r('app.string.recent_projects_title'), 'pages/RecentProjects')
+        this.navigationItem($r('app.string.templates_title'), 'pages/Templates')
+        this.navigationItem($r('app.string.help_title'), 'pages/Help')
+        this.navigationItem($r('app.string.learning_title'), 'pages/Learning')
+        this.navigationItem($r('app.string.changelog_title'), 'pages/Changelog')
+      }
+      .width('100%')
+      .backgroundColor(this.currentTheme.colors.surface)
+      .borderRadius(12)
+      .padding(4)
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  navigationItem(label: ResourceStr, url: string) {
+    if (NativeUIService.hasListItemCards()) {
+      HdsListItemCard({
+        textItem: { primaryText: { text: label, modifier: new TextModifier().fontColor(this.currentTheme.colors.text) } },
+        suffixItem: new SuffixArrow({ color: this.currentTheme.colors.textSecondary }),
+        cardBackgroundColor: this.currentTheme.colors.surface, cardBorderRadius: 0,
+        onClick: () => { router.pushUrl({ url: url }); }
+      }).width('100%')
+    } else {
+      Button({ type: ButtonType.Normal }) {
+        Row() {
+          Text(label).fontSize(16).fontColor(this.currentTheme.colors.text).layoutWeight(1)
+          Text('›').fontSize(18).fontColor(this.currentTheme.colors.textSecondary)
+        }.width('100%')
+      }.width('100%').height(52).padding(12).backgroundColor(Color.Transparent)
+        .onClick(() => { router.pushUrl({ url: url }); })
+    }
+  }
+
+  @Builder
+  buildAboutSection() {
+    Column() {
+      Text($r('app.string.settings_about')).fontSize(13).fontColor(this.currentTheme.colors.textSecondary)
+        .width('100%').padding({ left: 4, bottom: 8 })
+
+      Column() {
+        this.buildItem($r('app.string.settings_version'), `${this.appVersion} (${this.buildNumber})`, false)
+        Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
+        this.buildItem($r('app.string.settings_app_name'), '元代码', false)
+        Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
+        this.buildItem($r('app.string.settings_developer'), '谢旺涛，张思怡', false)
+        Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
+        this.buildItem('运营', '张思怡', false)
+        Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
+        this.buildLinkItem('开源地址', 'GitCode', $r('app.media.gitcode'), () => {
+          this.showOpenSourceDialog();
+        })
+
+      }
+      .width('100%').backgroundColor(this.currentTheme.colors.surface).borderRadius(12).padding(4)
+    }
+    .width('100%').alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  buildFeedbackSection() {
+    Column() {
+      Text($r('app.string.settings_feedback')).fontSize(13).fontColor(this.currentTheme.colors.textSecondary)
+        .width('100%').padding({ left: 4, bottom: 8 })
+
+      Column() {
+        Row() {
+          Text($r('app.string.settings_feedback_title')).fontSize(16).fontColor(this.currentTheme.colors.text)
+          Blank()
+          Text($r('app.string.settings_feedback_action')).fontSize(14).fontColor(this.currentTheme.colors.textSecondary)
+        }
+        .width('100%').height(52).padding({ left: 12, right: 12 })
+        .onClick(() => { this.openFeedback(); })
+
+        Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
+
+        Row() {
+          Text($r('app.string.settings_rate')).fontSize(16).fontColor(this.currentTheme.colors.text)
+          Blank()
+          Text($r('app.string.settings_rate_action')).fontSize(14).fontColor(this.currentTheme.colors.textSecondary)
+        }
+        .width('100%').height(52).padding({ left: 12, right: 12 })
+        .onClick(() => {
+          this.getUIContext().getPromptAction().showDialog({
+            title: '感谢支持',
+            message: '请在华为应用市场搜索"元代码"进行评价',
+            buttons: [
+              { text: '好的', color: this.currentTheme.colors.primary }
+            ]
+          }).catch((err: Error) => {
+            console.error('showDialog error:', err.message);
+          });
+        })
+      }
+      .width('100%').backgroundColor(this.currentTheme.colors.surface).borderRadius(12).padding(4)
+    }
+    .width('100%').alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  buildItem(label: ResourceStr, value: ResourceStr | string, showArrow: boolean) {
+    if (NativeUIService.hasListItemCards()) {
+      HdsListItemCard({
+        textItem: { primaryText: { text: label, modifier: new TextModifier().fontColor(this.currentTheme.colors.text) } },
+        suffixItem: new SuffixText({ text: value, modifier: new TextModifier().fontColor(this.currentTheme.colors.textSecondary) }),
+        cardBackgroundColor: this.currentTheme.colors.surface, cardBorderRadius: 0
+      }).width('100%')
+    } else {
+      Row() {
+        Text(label).fontSize(16).fontColor(this.currentTheme.colors.text)
+        Blank()
+        Text(value + (showArrow ? ' >' : '')).fontSize(14).fontColor(this.currentTheme.colors.textSecondary)
+      }.width('100%').height(52).padding({ left: 12, right: 12 })
+    }
+  }
+
+  @Builder
+  buildLinkItem(label: ResourceStr | string, value: string, icon: Resource, onClick?: () => void) {
+    Row() {
+      Text(label)
+        .fontSize(16)
+        .fontColor(this.currentTheme.colors.text)
+      Blank()
+      Row({ space: 6 }) {
+        Image(icon)
+          .width(20)
+          .height(20)
+          .objectFit(ImageFit.Contain)
+        Text(value)
+          .fontSize(14)
+          .fontColor(this.currentTheme.colors.textSecondary)
+      }
+    }
+    .width('100%')
+    .height(52)
+    .padding({ left: 12, right: 12 })
+    .onClick(() => {
+      if (onClick) {
+        onClick();
+      }
+    })
+  }
+
+  private showOpenSourceDialog(): void {
+    this.getUIContext().getPromptAction().showDialog({
+      title: '开源地址',
+      message: `这是 GitCode 上的开源地址，欢迎大家共创：\n${this.gitCodeUrl}`,
+      buttons: [
+        { text: '复制链接', color: this.currentTheme.colors.primary },
+        { text: '关闭', color: this.currentTheme.colors.textSecondary }
+      ]
+    }).then((result: DialogResult) => {
+      if (result.index === 0) {
+        this.copyGitCodeUrl();
+      }
+    }).catch((err: Error) => {
+      console.error('showDialog error:', err.message);
+    });
+  }
+
+  private copyGitCodeUrl(): void {
+    try {
+      const pasteboardInstance = pasteboard.getSystemPasteboard();
+      const pasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, this.gitCodeUrl);
+      pasteboardInstance.setData(pasteData).then(() => {
+        this.getUIContext().getPromptAction().showToast({ message: '链接已复制' });
+      }).catch((err: Error) => {
+        console.error('copy link error:', err.message);
+        this.getUIContext().getPromptAction().showToast({ message: '复制失败' });
+      });
+    } catch (e) {
+      console.error('copy link error:', JSON.stringify(e));
+      this.getUIContext().getPromptAction().showToast({ message: '复制失败' });
+    }
+  }
+}

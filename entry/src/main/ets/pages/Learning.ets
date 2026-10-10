@@ -2,6 +2,7 @@
  * 学习模式页
  * 提供带注释的样本文件，引导学习
  */
+import { NativePage } from '../components/NativePage';
 import { router } from '@kit.ArkUI';
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
@@ -249,40 +250,14 @@ struct Learning {
   }
 
   build() {
-    Column() {
-      Row()
-        .width('100%')
-        .height(this.topRectHeight > 0 ? this.topRectHeight / 3 : 0)
-        .backgroundColor(this.currentTheme.colors.surface)
+    Stack() {
+      NativePage({ title: $r('app.string.learning_title'), theme: this.currentTheme, content: () => { this.pageContent(); } })
+    }.width('100%').height('100%')
+  }
 
-      Row() {
-        Button({ type: ButtonType.Normal }) {
-          Row({ space: 6 }) {
-            Text('←').fontSize(16).fontColor(this.currentTheme.colors.primary)
-            Text($r('app.string.settings_back')).fontSize(15).fontColor(this.currentTheme.colors.primary)
-          }
-        }
-        .height(36)
-        .padding({ left: 12, right: 12 })
-        .backgroundColor(Color.Transparent)
-        .onClick(() => this.goBack())
-
-        Text($r('app.string.learning_title'))
-          .fontSize(18)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(this.currentTheme.colors.text)
-          .layoutWeight(1)
-          .textAlign(TextAlign.Center)
-
-        Row().width(60)
-      }
-      .width('100%')
-      .height(56)
-      .padding({ left: 8, right: 8 })
-      .backgroundColor(this.currentTheme.colors.surface)
-      .border({ width: { bottom: 1 }, color: this.currentTheme.colors.border })
-
-      Scroll() {
+  @Builder
+  pageContent() {
+    Scroll() {
         Column({ space: 12 }) {
           Text($r('app.string.learning_intro'))
             .fontSize(13)
@@ -339,19 +314,7 @@ struct Learning {
         }
         .width('100%')
         .padding(16)
-      }
-      .layoutWeight(1)
-      .width('100%')
-      .backgroundColor(this.currentTheme.colors.background)
-
-      Row()
-        .width('100%')
-        .height(this.bottomRectHeight > 0 ? this.bottomRectHeight / 3 : 0)
-        .backgroundColor(this.currentTheme.colors.background)
-    }
-    .width('100%')
-    .height('100%')
-    .backgroundColor(this.currentTheme.colors.background)
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+      }.width('100%').height('100%').scrollBar(BarState.Auto)
   }
+
 }
