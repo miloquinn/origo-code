@@ -314,8 +314,9 @@ export class ThemeService {
   /**
    * 添加主题变化监听器
    */
-  public onThemeChange(callback: (theme: Theme) => void): void {
+  public onThemeChange(callback: (theme: Theme) => void): () => void {
     this.listeners.push(callback);
+    return () => this.removeThemeChangeListener(callback);
   }
 
   /**

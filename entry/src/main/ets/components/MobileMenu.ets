@@ -30,11 +30,15 @@ export struct MobileMenu {
       Column() {
         this.buildMenuItem('运行代码', 'run')
         Divider().color(`${this.primaryColor}22`).strokeWidth(0.5).margin({ left: 20, right: 20 })
+        this.buildMenuItem('运行配置', 'run_config')
+        Divider().color(`${this.primaryColor}22`).strokeWidth(0.5).margin({ left: 20, right: 20 })
         this.buildMenuItem('代码模板', 'template')
         Divider().color(`${this.primaryColor}22`).strokeWidth(0.5).margin({ left: 20, right: 20 })
         this.buildMenuItem('格式化代码', 'format')
         Divider().color(`${this.primaryColor}22`).strokeWidth(0.5).margin({ left: 20, right: 20 })
         this.buildMenuItem('查找替换', 'search')
+        Divider().color(`${this.primaryColor}22`).strokeWidth(0.5).margin({ left: 20, right: 20 })
+        this.buildMenuItem('全局搜索', 'workspace_search')
 
         // 分组标题
         Text('文件')
@@ -47,6 +51,8 @@ export struct MobileMenu {
         this.buildMenuItem('保存文件', 'save')
         Divider().color(`${this.primaryColor}22`).strokeWidth(0.5).margin({ left: 20, right: 20 })
         this.buildMenuItem('打开文件', 'open')
+        Divider().color(`${this.primaryColor}22`).strokeWidth(0.5).margin({ left: 20, right: 20 })
+        this.buildMenuItem('打开工作区', 'workspace')
         Divider().color(`${this.primaryColor}22`).strokeWidth(0.5).margin({ left: 20, right: 20 })
         this.buildMenuItem('导入文件', 'import')
         Divider().color(`${this.primaryColor}22`).strokeWidth(0.5).margin({ left: 20, right: 20 })

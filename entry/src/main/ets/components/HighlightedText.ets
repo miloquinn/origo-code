@@ -20,15 +20,22 @@ export struct HighlightedText {
   private syntaxService: SyntaxHighlightService = SyntaxHighlightService.getInstance();
   private themeService: ThemeService = ThemeService.getInstance();
   private onContentChange?: (content: string) => void;
+  private removeThemeListener?: () => void;
 
   aboutToAppear() {
     this.internalCode = this.code;
     this.updateHighlight();
     
     // 监听主题变化
-    this.themeService.onThemeChange((theme: Theme) => {
+    this.removeThemeListener?.();
+    this.removeThemeListener = this.themeService.onThemeChange((theme: Theme) => {
       this.currentTheme = theme;
     });
+  }
+
+  aboutToDisappear() {
+    this.removeThemeListener?.();
+    this.removeThemeListener = undefined;
   }
 
   onCodeChange() {

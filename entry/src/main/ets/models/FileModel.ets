@@ -1,3 +1,5 @@
+import { LanguageRegistryService } from '../services/LanguageRegistryService';
+
 export interface FileItem {
   name: string;
   path: string;
@@ -32,6 +34,7 @@ export interface EditorSettings {
 export class FileModel {
   private files: FileItem[] = [];
   private tabs: EditorTab[] = [];
+  private languageRegistry: LanguageRegistryService = LanguageRegistryService.getInstance();
   private settings: EditorSettings = {
     fontSize: 14,
     fontFamily: 'monospace',
@@ -230,25 +233,9 @@ export class FileModel {
 
   // 根据文件扩展名获取语言类型
   getLanguageFromExtension(extension: string): string {
-    const languageMap: Record<string, string> = {
-      'js': 'javascript',
-      'ts': 'typescript',
-      'py': 'python',
-      'java': 'java',
-      'cpp': 'cpp',
-      'c': 'c',
-      'go': 'go',
-      'rs': 'rust',
-      'md': 'markdown',
-      'html': 'html',
-      'css': 'css',
-      'scss': 'scss',
-      'json': 'json',
-      'xml': 'xml',
-      'yaml': 'yaml',
-      'yml': 'yaml'
-    };
-    return languageMap[extension.toLowerCase()] || 'plaintext';
+    const language = this.languageRegistry.getLanguageFromExtension(extension);
+    // 保持旧模型语义：未知类型返回 plaintext
+    return language === 'text' ? 'plaintext' : language;
   }
 
   // 获取文件图标

@@ -115,17 +115,67 @@ export class FileManagerService {
   }
 
   /**
+   * 递归列出目录下的全部文件（不包含目录项）
+   */
+  public listAllFiles(dirPath?: string, maxDepth: number = 6): FileItem[] {
+    const targetDir = dirPath || this.getCodesDir();
+    const collector: FileItem[] = [];
+    this.walkFiles(targetDir, 0, Math.max(0, maxDepth), collector);
+    return collector.sort((a, b) => a.path.localeCompare(b.path));
+  }
+
+  private walkFiles(dirPath: string, depth: number, maxDepth: number, collector: FileItem[]): void {
+    if (depth > maxDepth) {
+      return;
+    }
+    let fileNames: string[] = [];
+    try {
+      fileNames = fileIo.listFileSync(dirPath);
+    } catch (e) {
+      console.error('递归列出文件失败:', JSON.stringify(e));
+      return;
+    }
+
+    for (const name of fileNames) {
+      const fullPath = `${dirPath}/${name}`;
+      try {
+        const stat = fileIo.statSync(fullPath);
+        if (stat.isDirectory()) {
+          this.walkFiles(fullPath, depth + 1, maxDepth, collector);
+        } else {
+          collector.push({
+            name: name,
+            path: fullPath,
+            isDirectory: false,
+            size: stat.size,
+            modifiedTime: stat.mtime
+          });
+        }
+      } catch (e) {
+        console.error('递归读取文件信息失败:', JSON.stringify(e));
+      }
+    }
+  }
+
+  /**
    * 创建新文件
    */
   public createFile(fileName: string, content: string = ''): string {
     const filePath = `${this.getCodesDir()}/${fileName}`;
     try {
       const file = fileIo.openSync(filePath, fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE);
-      if (content) {
-        fileIo.writeSync(file.fd, content);
+      try {
+        if (content) {
+          fileIo.writeSync(file.fd, content);
+        }
+        return filePath;
+      } finally {
+        try {
+          fileIo.closeSync(file);
+        } catch (closeErr) {
+          console.error('关闭文件句柄失败:', JSON.stringify(closeErr));
+        }
       }
-      fileIo.closeSync(file);
-      return filePath;
     } catch (e) {
       console.error('创建文件失败:', JSON.stringify(e));
       throw new Error('创建文件失败');
@@ -138,13 +188,20 @@ export class FileManagerService {
   public readFile(filePath: string): string {
     try {
       const file = fileIo.openSync(filePath, fileIo.OpenMode.READ_ONLY);
-      const stat = fileIo.statSync(file.fd);
-      const buffer = new ArrayBuffer(stat.size);
-      fileIo.readSync(file.fd, buffer);
-      fileIo.closeSync(file);
+      try {
+        const stat = fileIo.statSync(file.fd);
+        const buffer = new ArrayBuffer(stat.size);
+        fileIo.readSync(file.fd, buffer);
 
-      const decoder = new util.TextDecoder('utf-8');
-      return decoder.decodeWithStream(new Uint8Array(buffer));
+        const decoder = new util.TextDecoder('utf-8');
+        return decoder.decodeWithStream(new Uint8Array(buffer));
+      } finally {
+        try {
+          fileIo.closeSync(file);
+        } catch (closeErr) {
+          console.error('关闭文件句柄失败:', JSON.stringify(closeErr));
+        }
+      }
     } catch (e) {
       console.error('读取文件失败:', JSON.stringify(e));
       throw new Error('读取文件失败');
@@ -156,9 +213,16 @@ export class FileManagerService {
    */
   public writeFile(filePath: string, content: string): void {
     try {
-      const file = fileIo.openSync(filePath, fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
-      fileIo.writeSync(file.fd, content);
-      fileIo.closeSync(file);
+      const file = fileIo.openSync(filePath, fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
+      try {
+        fileIo.writeSync(file.fd, content);
+      } finally {
+        try {
+          fileIo.closeSync(file);
+        } catch (closeErr) {
+          console.error('关闭文件句柄失败:', JSON.stringify(closeErr));
+        }
+      }
     } catch (e) {
       console.error('写入文件失败:', JSON.stringify(e));
       throw new Error('写入文件失败');

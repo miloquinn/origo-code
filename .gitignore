@@ -76,3 +76,8 @@ test_compile.bat
 /*.png
 /*.jpg
 /*.jpeg
+
+# Machine-local metadata and signing materials
+.DS_Store
+/Users/
+/SIGNING_FIX_GUIDE.md

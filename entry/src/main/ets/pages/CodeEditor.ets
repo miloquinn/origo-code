@@ -8,13 +8,16 @@ import { fileIo } from '@kit.CoreFileKit';
 import { common } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
 import { preferences } from '@kit.ArkData';
+import pasteboard from '@ohos.pasteboard';
 import { ThemeService, Theme } from '../services/ThemeService';
 import { BreakpointService, Breakpoint } from '../services/BreakpointService';
-import { SyntaxHighlightService, Token } from '../services/SyntaxHighlightService';
 import { CodeFormatterService } from '../services/CodeFormatterService';
 import { FileManagerService, FileItem } from '../services/FileManagerService';
 import { CodeExecutionService } from '../services/CodeExecutionService';
+import { SearchService, SearchOptions, SearchResult } from '../services/SearchService';
+import { LanguageRegistryService } from '../services/LanguageRegistryService';
 import { FileTab } from '../models/FileTabModel';
+import { WorkspaceSearchResult } from '../models/WorkspaceSearchModel';
 import { CodeTemplate, CodeTemplateData } from '../models/CodeTemplateModel';
 import { IconButton } from '../components/IconButton';
 import { TabBar } from '../components/TabBar';
@@ -29,15 +32,7 @@ import { TabManagerPanel } from '../components/TabManagerPanel';
 import { ConsolePanel } from '../components/ConsolePanel';
 import { LetterDialog } from '../components/LetterDialog';
 import { ResponsiveLayout, EditorState, EditorCallbacks } from '../components/layouts/ResponsiveLayout';
-import { promptAction } from '@kit.ArkUI';
 import webview from '@ohos.web.webview';
-
-// 文件类型配置
-interface FileTypeOption {
-  name: string;
-  suffix: string;
-  language: string;
-}
 
 interface WindowBackgroundSetter {
   setWindowBackgroundColor?: (color: string) => void;
@@ -83,6 +78,23 @@ struct CodeEditor {
   @State showConsole: boolean = false;
   @State consoleLogs: string[] = [];
   @State isExecutingCode: boolean = false; // 代码执行中状态
+  @State showRunConfigPanel: boolean = false;
+  @State runLanguage: string = 'auto';
+  @State runPreset: string = 'standard';
+  @State runLanguageOptions: string[] = [];
+  @State runStdin: string = '';
+  @State runArgs: string = '';
+  @State runTimeoutMs: number = 15000;
+  @State forceRemoteForJs: boolean = false;
+  @State showWorkspaceSearchPanel: boolean = false;
+  @State workspaceSearchQuery: string = '';
+  @State workspaceSearchResults: WorkspaceSearchResult[] = [];
+  @State isWorkspaceSearching: boolean = false;
+  @State lastRunDurationMs: number = 0;
+  @State lastRunExitCode: number = 0;
+  @State lastRunLanguage: string = '';
+  @State lastRunMode: string = '';
+  @State runHistory: string[] = [];
   private webController: webview.WebviewController = new webview.WebviewController();
   private codeExecutionService: CodeExecutionService = CodeExecutionService.getInstance();
   
@@ -192,32 +204,16 @@ struct CodeEditor {
   // 避让区高度
   @StorageProp('topRectHeight') topRectHeight: number = 0;
   @StorageProp('bottomRectHeight') bottomRectHeight: number = 0;
-  
-  // 滚动控制器
-  private editorScroller: Scroller = new Scroller();
-  
+
   private context: common.UIAbilityContext | null = null;
   private themeService: ThemeService = ThemeService.getInstance();
   private breakpointService: BreakpointService = BreakpointService.getInstance();
   private formatterService: CodeFormatterService = CodeFormatterService.getInstance();
-  private syntaxService: SyntaxHighlightService = SyntaxHighlightService.getInstance();
+  private searchService: SearchService = SearchService.getInstance();
+  private languageRegistry: LanguageRegistryService = LanguageRegistryService.getInstance();
   private fileManager: FileManagerService = FileManagerService.getInstance();
-  
-  // 支持的文件类型
-  private fileTypes: FileTypeOption[] = [
-    { name: '文本文件', suffix: '.txt', language: 'text' },
-    { name: 'ArkTS 文件', suffix: '.ets', language: 'typescript' },
-    { name: 'TypeScript', suffix: '.ts', language: 'typescript' },
-    { name: 'JavaScript', suffix: '.js', language: 'javascript' },
-    { name: 'Python', suffix: '.py', language: 'python' },
-    { name: 'Java', suffix: '.java', language: 'java' },
-    { name: 'C++', suffix: '.cpp', language: 'cpp' },
-    { name: 'C', suffix: '.c', language: 'c' },
-    { name: 'HTML', suffix: '.html', language: 'html' },
-    { name: 'CSS', suffix: '.css', language: 'css' },
-    { name: 'JSON', suffix: '.json', language: 'json' },
-    { name: 'Markdown', suffix: '.md', language: 'markdown' }
-  ];
+  private removeThemeListener?: () => void;
+  private removeBreakpointListener?: () => void;
 
   async aboutToAppear() {
     this.context = this.getUIContext().getHostContext() as common.UIAbilityContext;
@@ -228,6 +224,8 @@ struct CodeEditor {
       this.loadInternalFiles();
       this.workspacePath = this.fileManager.getWorkspacePath();
     }
+    this.runLanguageOptions = ['auto', ...this.codeExecutionService.getSupportedLanguages()];
+    this.loadRunConfigPreferences();
 
     this.handlePendingOpenFile();
     this.handlePendingTemplate();
@@ -243,14 +241,16 @@ struct CodeEditor {
     // 初始时根据当前断点立即应用布局，避免抽屉宽度为 0 导致无法显示
     this.applyResponsiveLayout(this.breakpointService.isMobile(), false);
     
-    this.breakpointService.onChange((breakpoint: Breakpoint) => {
+    this.removeBreakpointListener?.();
+    this.removeBreakpointListener = this.breakpointService.onChange((breakpoint: Breakpoint) => {
       this.currentBreakpoint = breakpoint;
       const newMobileMode = this.breakpointService.isMobile();
       this.applyResponsiveLayout(newMobileMode, true);
     });
     
     // 监听主题变化
-    this.themeService.onThemeChange((theme: Theme) => {
+    this.removeThemeListener?.();
+    this.removeThemeListener = this.themeService.onThemeChange((theme: Theme) => {
       this.currentTheme = theme;
       this.updateSystemBarColor(theme);
     });
@@ -326,6 +326,11 @@ struct CodeEditor {
   }
 
   aboutToDisappear() {
+    this.saveRunConfigPreferences();
+    this.removeThemeListener?.();
+    this.removeThemeListener = undefined;
+    this.removeBreakpointListener?.();
+    this.removeBreakpointListener = undefined;
     this.breakpointService.unregister();
   }
   
@@ -739,28 +744,7 @@ struct CodeEditor {
    * 从文件名获取语言类型
    */
   private getLanguageFromFileName(fileName: string): string {
-    const ext = fileName.split('.').pop()?.toLowerCase() || '';
-    const languageMap: Record<string, string> = {
-      'js': 'javascript',
-      'ts': 'typescript',
-      'ets': 'typescript',
-      'py': 'python',
-      'java': 'java',
-      'cpp': 'cpp',
-      'c': 'c',
-      'go': 'go',
-      'rs': 'rust',
-      'md': 'markdown',
-      'html': 'html',
-      'css': 'css',
-      'scss': 'scss',
-      'json': 'json',
-      'xml': 'xml',
-      'yaml': 'yaml',
-      'yml': 'yaml',
-      'txt': 'text'
-    };
-    return languageMap[ext] || 'text';
+    return this.languageRegistry.getLanguageFromFileName(fileName);
   }
 
   /**
@@ -808,6 +792,23 @@ struct CodeEditor {
       showConsole: this.showConsole,
       consoleLogs: this.consoleLogs,
       isExecutingCode: this.isExecutingCode,
+      showRunConfigPanel: this.showRunConfigPanel,
+      runLanguage: this.runLanguage,
+      runPreset: this.runPreset,
+      runLanguageOptions: this.runLanguageOptions,
+      runStdin: this.runStdin,
+      runArgs: this.runArgs,
+      runTimeoutMs: this.runTimeoutMs,
+      forceRemoteForJs: this.forceRemoteForJs,
+      showWorkspaceSearchPanel: this.showWorkspaceSearchPanel,
+      workspaceSearchQuery: this.workspaceSearchQuery,
+      workspaceSearchResults: this.workspaceSearchResults,
+      isWorkspaceSearching: this.isWorkspaceSearching,
+      lastRunDurationMs: this.lastRunDurationMs,
+      lastRunExitCode: this.lastRunExitCode,
+      lastRunLanguage: this.lastRunLanguage,
+      lastRunMode: this.lastRunMode,
+      runHistory: this.runHistory,
 
       // 编辑器状态
       content: this.content,
@@ -876,6 +877,50 @@ struct CodeEditor {
       onRunCode: (): void => {
         this.runCode();
       },
+      onToggleRunConfigPanel: (): void => {
+        this.showRunConfigPanel = !this.showRunConfigPanel;
+      },
+      onRunLanguageChange: (language: string): void => {
+        this.runLanguage = language;
+        this.saveRunConfigPreferences();
+      },
+      onRunPresetChange: (preset: string): void => {
+        this.applyRunPreset(preset);
+        this.saveRunConfigPreferences();
+      },
+      onRunStdinChange: (value: string): void => {
+        this.runStdin = value;
+        this.saveRunConfigPreferences();
+      },
+      onRunArgsChange: (value: string): void => {
+        this.runArgs = value;
+        this.saveRunConfigPreferences();
+      },
+      onRunTimeoutChange: (value: string): void => {
+        const parsed = Number.parseInt(value, 10);
+        if (Number.isNaN(parsed)) {
+          return;
+        }
+        this.runTimeoutMs = Math.max(1000, Math.min(60000, parsed));
+        this.runPreset = 'custom';
+        this.saveRunConfigPreferences();
+      },
+      onToggleForceRemoteForJs: (isOn: boolean): void => {
+        this.forceRemoteForJs = isOn;
+        this.saveRunConfigPreferences();
+      },
+      onToggleWorkspaceSearchPanel: (): void => {
+        this.showWorkspaceSearchPanel = !this.showWorkspaceSearchPanel;
+      },
+      onWorkspaceSearchQueryChange: (value: string): void => {
+        this.workspaceSearchQuery = value;
+      },
+      onWorkspaceSearchPerform: (): void => {
+        this.performWorkspaceSearch();
+      },
+      onWorkspaceSearchOpenResult: (result: WorkspaceSearchResult): void => {
+        this.openWorkspaceSearchResult(result);
+      },
       onFormatCode: (): void => {
         this.formatCode();
       },
@@ -909,6 +954,9 @@ struct CodeEditor {
       },
       onOpenFile: (): void => {
         this.openFile();
+      },
+      onOpenWorkspace: (): void => {
+        this.openWorkspaceFolder();
       },
       onImportFile: (): void => {
         this.importFileToWorkspace();
@@ -955,6 +1003,9 @@ struct CodeEditor {
       },
       onClearConsole: (): void => {
         this.consoleLogs = [];
+      },
+      onCopyConsole: (): void => {
+        this.copyConsoleLogs();
       },
 
       // 移动端抽屉操作
@@ -1012,6 +1063,11 @@ struct CodeEditor {
           });
           return;
         }
+        // Ctrl + Enter : 运行代码
+        if (event.keyCode === 2054 && this.isCtrlPressed) {
+          this.runCode();
+          return;
+        }
         // Ctrl + Alt + L : 格式化
         if (event.keyCode === 2043 && this.isCtrlPressed && this.isAltPressed) {
           this.formatCode();
@@ -1055,6 +1111,225 @@ struct CodeEditor {
     }
   }
 
+  private loadRunConfigPreferences() {
+    try {
+      if (!this.context) {
+        return;
+      }
+      const store = preferences.getPreferencesSync(this.context, { name: 'run_config' });
+      const language = store.getSync('runLanguage', 'auto') as string;
+      this.runLanguage = this.runLanguageOptions.includes(language) ? language : 'auto';
+      const preset = store.getSync('runPreset', 'standard') as string;
+      this.runPreset = preset || 'standard';
+      this.runStdin = store.getSync('runStdin', '') as string;
+      this.runArgs = store.getSync('runArgs', '') as string;
+      const timeout = Number(store.getSync('runTimeoutMs', 15000) as number);
+      this.runTimeoutMs = Number.isFinite(timeout) ? Math.max(1000, Math.min(60000, timeout)) : 15000;
+      this.forceRemoteForJs = store.getSync('forceRemoteForJs', false) as boolean;
+
+      const historyRaw = store.getSync('runHistory', '') as string;
+      if (historyRaw) {
+        const parsed = JSON.parse(historyRaw) as string[];
+        if (Array.isArray(parsed)) {
+          this.runHistory = parsed.filter((item) => typeof item === 'string').slice(0, 10);
+        }
+      }
+    } catch (e) {
+      console.error('加载运行配置失败:', JSON.stringify(e));
+    }
+  }
+
+  private saveRunConfigPreferences() {
+    try {
+      if (!this.context) {
+        return;
+      }
+      const store = preferences.getPreferencesSync(this.context, { name: 'run_config' });
+      store.putSync('runLanguage', this.runLanguage);
+      store.putSync('runPreset', this.runPreset);
+      store.putSync('runStdin', this.runStdin);
+      store.putSync('runArgs', this.runArgs);
+      store.putSync('runTimeoutMs', this.runTimeoutMs);
+      store.putSync('forceRemoteForJs', this.forceRemoteForJs);
+      store.putSync('runHistory', JSON.stringify(this.runHistory.slice(0, 10)));
+      store.flush();
+    } catch (e) {
+      console.error('保存运行配置失败:', JSON.stringify(e));
+    }
+  }
+
+  private appendRunHistory(success: boolean, durationMs: number) {
+    const status = success ? 'OK' : 'ERR';
+    const summary =
+      `[${this.formatCurrentTime()}] ${this.lastRunLanguage}/${this.lastRunMode} ${status} ` +
+      `exit=${this.lastRunExitCode} ${Math.max(0, Math.floor(durationMs))}ms`;
+    this.runHistory = [summary, ...this.runHistory].slice(0, 10);
+    this.saveRunConfigPreferences();
+  }
+
+  private formatCurrentTime(): string {
+    const now = new Date();
+    const hh = `${now.getHours()}`.padStart(2, '0');
+    const mm = `${now.getMinutes()}`.padStart(2, '0');
+    const ss = `${now.getSeconds()}`.padStart(2, '0');
+    return `${hh}:${mm}:${ss}`;
+  }
+
+  private copyConsoleLogs() {
+    if (this.consoleLogs.length === 0) {
+      this.showToast('控制台无内容');
+      return;
+    }
+    try {
+      const text = this.consoleLogs.join('\n');
+      const pasteboardInstance = pasteboard.getSystemPasteboard();
+      const pasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, text);
+      pasteboardInstance.setData(pasteData).then(() => {
+        this.showToast('控制台日志已复制');
+      }).catch((err: Error) => {
+        console.error('复制控制台日志失败:', err.message);
+        this.showToast('复制失败');
+      });
+    } catch (e) {
+      console.error('复制控制台日志失败:', JSON.stringify(e));
+      this.showToast('复制失败');
+    }
+  }
+
+  private applyRunPreset(preset: string) {
+    switch (preset) {
+      case 'fast':
+        this.runPreset = 'fast';
+        this.runTimeoutMs = 3000;
+        break;
+      case 'extended':
+        this.runPreset = 'extended';
+        this.runTimeoutMs = 40000;
+        break;
+      case 'standard':
+      default:
+        this.runPreset = 'standard';
+        this.runTimeoutMs = 15000;
+        break;
+    }
+  }
+
+  private performWorkspaceSearch() {
+    const rawQuery = this.workspaceSearchQuery.trim();
+    if (!rawQuery) {
+      this.workspaceSearchResults = [];
+      return;
+    }
+
+    this.isWorkspaceSearching = true;
+    this.workspaceSearchResults = [];
+    try {
+      const files = this.fileManager.listAllFiles(undefined, 8);
+      const fileOnlyMode = rawQuery.startsWith('>');
+      const query = fileOnlyMode ? rawQuery.substring(1).trim().toLowerCase() : rawQuery;
+      if (!query) {
+        this.workspaceSearchResults = [];
+        return;
+      }
+      const searchOptions = this.getSearchOptions();
+      const foundResults: WorkspaceSearchResult[] = [];
+      const maxResults = 200;
+
+      for (const file of files) {
+        if (foundResults.length >= maxResults) {
+          break;
+        }
+        if (fileOnlyMode) {
+          if (file.name.toLowerCase().includes(query)) {
+            foundResults.push({
+              fileName: file.name,
+              filePath: file.path,
+              line: 1,
+              column: 1,
+              snippet: this.getWorkspaceRelativePath(file.path)
+            });
+          }
+          continue;
+        }
+        if (!this.isSearchableFile(file.name) || file.size > 1024 * 512) {
+          continue;
+        }
+        try {
+          const content = this.fileManager.readFile(file.path);
+          const matches = this.searchService.search(content, query, searchOptions);
+          for (const match of matches) {
+            if (foundResults.length >= maxResults) {
+              break;
+            }
+            foundResults.push({
+              fileName: file.name,
+              filePath: file.path,
+              line: match.line,
+              column: match.column,
+              snippet: match.lineText.trim()
+            });
+          }
+        } catch (e) {
+          // 跳过无法读取的文件
+        }
+      }
+
+      this.workspaceSearchResults = foundResults;
+      this.showToast(`全局搜索完成：${foundResults.length} 条结果`);
+    } catch (e) {
+      console.error('全局搜索失败:', JSON.stringify(e));
+      this.showToast('全局搜索失败');
+    } finally {
+      this.isWorkspaceSearching = false;
+    }
+  }
+
+  private openWorkspaceSearchResult(result: WorkspaceSearchResult) {
+    const fileItem: FileItem = {
+      name: result.fileName,
+      path: result.filePath,
+      isDirectory: false,
+      size: 0,
+      modifiedTime: Date.now()
+    };
+    this.openInternalFile(fileItem);
+    const rawQuery = this.workspaceSearchQuery.trim();
+    const fileOnlyMode = rawQuery.startsWith('>');
+    const query = fileOnlyMode ? rawQuery.substring(1).trim() : rawQuery;
+    if (!fileOnlyMode && query) {
+      this.searchText = query;
+      this.showSearchBar = true;
+
+      const matches = this.searchService.search(this.content, this.searchText, this.getSearchOptions());
+      this.searchResults = this.searchMatchesToOffsets(matches);
+      const targetIndex = matches.findIndex((match: SearchResult) =>
+        match.line === result.line && match.column === result.column
+      );
+      this.currentSearchIndex = targetIndex >= 0 ? targetIndex : (this.searchResults.length > 0 ? 0 : -1);
+    }
+    this.showWorkspaceSearchPanel = false;
+    this.showToast(`已打开 ${result.fileName}:${result.line}`);
+  }
+
+  private isSearchableFile(fileName: string): boolean {
+    const ext = fileName.substring(fileName.lastIndexOf('.') + 1).toLowerCase();
+    const searchable = [
+      'txt', 'md', 'markdown', 'js', 'mjs', 'ts', 'ets', 'json',
+      'html', 'css', 'scss', 'xml', 'yaml', 'yml', 'java', 'c',
+      'cpp', 'cc', 'cxx', 'h', 'hpp', 'go', 'rs', 'py', 'rb', 'php', 'sh'
+    ];
+    return searchable.includes(ext);
+  }
+
+  private getWorkspaceRelativePath(filePath: string): string {
+    const root = this.fileManager.getCodesDir();
+    if (filePath.startsWith(root)) {
+      const relative = filePath.substring(root.length);
+      return relative.startsWith('/') ? relative.substring(1) : relative;
+    }
+    return filePath;
+  }
+
   /**
    * 搜索文本
    */
@@ -1064,22 +1339,13 @@ struct CodeEditor {
       this.currentSearchIndex = -1;
       return;
     }
-    
-    const results: number[] = [];
-    const searchLower = this.searchText.toLowerCase();
-    const contentLower = this.content.toLowerCase();
-    
-    let index = contentLower.indexOf(searchLower);
-    while (index !== -1) {
-      results.push(index);
-      index = contentLower.indexOf(searchLower, index + 1);
-    }
-    
-    this.searchResults = results;
-    this.currentSearchIndex = results.length > 0 ? 0 : -1;
-    
-    if (results.length > 0) {
-      this.showToast(`找到 ${results.length} 个匹配项`);
+
+    const matches = this.searchService.search(this.content, this.searchText, this.getSearchOptions());
+    this.searchResults = this.searchMatchesToOffsets(matches);
+    this.currentSearchIndex = this.searchResults.length > 0 ? 0 : -1;
+
+    if (this.searchResults.length > 0) {
+      this.showToast(`找到 ${this.searchResults.length} 个匹配项`);
     } else {
       this.showToast('未找到匹配项');
     }
@@ -1106,15 +1372,23 @@ struct CodeEditor {
    */
   private replaceCurrent() {
     if (this.currentSearchIndex === -1 || this.searchResults.length === 0) return;
-    
-    const pos = this.searchResults[this.currentSearchIndex];
-    const before = this.content.substring(0, pos);
-    const after = this.content.substring(pos + this.searchText.length);
-    
-    this.content = before + this.replaceText + after;
+
+    const matches = this.searchService.search(this.content, this.searchText, this.getSearchOptions());
+    if (matches.length === 0) {
+      this.searchResults = [];
+      this.currentSearchIndex = -1;
+      return;
+    }
+    const safeIndex = Math.min(this.currentSearchIndex, matches.length - 1);
+    const target = matches[safeIndex];
+    const startOffset = this.positionToOffset(target.line, target.column);
+    const endOffset = startOffset + target.length;
+
+    this.content = this.content.substring(0, startOffset) + this.replaceText + this.content.substring(endOffset);
     this.isModified = true;
     this.lineCount = this.content.split('\n').length;
-    
+    this.saveCurrentTabState();
+
     // 重新搜索
     this.performSearch();
   }
@@ -1124,61 +1398,108 @@ struct CodeEditor {
    */
   private replaceAll() {
     if (this.searchResults.length === 0) return;
-    
-    const regex = new RegExp(this.searchText.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
-    this.content = this.content.replace(regex, this.replaceText);
+
+    const result = this.searchService.replaceAll(this.content, this.searchText, this.replaceText, this.getSearchOptions());
+    this.content = result.text;
     this.isModified = true;
     this.lineCount = this.content.split('\n').length;
-    
-    this.showToast(`已替换 ${this.searchResults.length} 处`);
+    this.saveCurrentTabState();
+
+    this.showToast(`已替换 ${result.count} 处`);
     this.searchResults = [];
     this.currentSearchIndex = -1;
+  }
+
+  private getSearchOptions(): SearchOptions {
+    return {
+      caseSensitive: false,
+      wholeWord: false,
+      useRegex: false
+    };
+  }
+
+  private searchMatchesToOffsets(results: SearchResult[]): number[] {
+    const offsets: number[] = [];
+    results.forEach((result) => {
+      offsets.push(this.positionToOffset(result.line, result.column));
+    });
+    return offsets;
+  }
+
+  private positionToOffset(line: number, column: number): number {
+    const lines = this.content.split('\n');
+    const targetLine = Math.max(1, line);
+    const targetColumn = Math.max(1, column);
+    let offset = 0;
+    for (let i = 0; i < targetLine - 1 && i < lines.length; i++) {
+      offset += lines[i].length + 1;
+    }
+    return offset + targetColumn - 1;
   }
   
   /**
    * 运行代码
    */
   private async runCode() {
+    const executionLanguage = this.getExecutionLanguage();
+    const useLocalJsRuntime = this.shouldUseLocalJsRuntime(executionLanguage);
+    const args = this.parseRunArgs();
+    const runStart = Date.now();
+    this.saveRunConfigPreferences();
+
+    this.lastRunLanguage = executionLanguage;
+    this.lastRunMode = useLocalJsRuntime ? 'local-js' : 'remote';
+    this.lastRunDurationMs = 0;
+    this.lastRunExitCode = 0;
+
     // 1. 显示控制台
     this.getUIContext().animateTo({ duration: 300, curve: Curve.EaseInOut }, () => {
       this.showConsole = true;
     });
     this.consoleLogs = []; // 清空日志
-    this.consoleLogs.push(`[System] Starting ${this.language} execution...`);
+    this.consoleLogs.push(`[System] Starting ${executionLanguage} execution...`);
+    this.consoleLogs.push(`[System] Runtime mode: ${useLocalJsRuntime ? 'Local JS Engine' : 'Remote Piston API'}`);
+    this.consoleLogs.push(`[System] Preset: ${this.runPreset}`);
+    this.consoleLogs.push(`[System] Timeout: ${this.runTimeoutMs}ms`);
+    if (args.length > 0) {
+      this.consoleLogs.push(`[System] Args: ${args.join(' ')}`);
+    }
+    if (this.runStdin.trim().length > 0) {
+      this.consoleLogs.push(`[System] stdin: ${this.runStdin.trim()}`);
+    }
 
-    // 2. 检查是否需要远程执行
-    const useRemoteExecution = !this.codeExecutionService.isLanguageSupported('javascript') ||
-      (this.language !== 'javascript' && this.language !== 'typescript');
-
-    // 3. JavaScript/TypeScript 使用本地执行
-    if (this.language === 'javascript' || this.language === 'typescript') {
+    // 2. JavaScript 使用本地执行（可切换远程）
+    if (useLocalJsRuntime) {
       this.consoleLogs.push('[System] Using local JavaScript engine...');
-      this.executeLocalJavaScript();
+      this.executeLocalJavaScript(runStart);
       return;
     }
 
-    // 4. 其他语言使用远程 API 执行
-    if (this.codeExecutionService.isLanguageSupported(this.language)) {
+    // 3. 其他语言使用远程 API 执行
+    if (this.codeExecutionService.isLanguageSupported(executionLanguage)) {
       this.isExecutingCode = true;
       this.layoutRefreshCounter++; // 刷新 UI 显示加载状态
 
-      this.consoleLogs.push(`[System] Connecting to remote execution service for ${this.language}...`);
+      this.consoleLogs.push(`[System] Connecting to remote execution service for ${executionLanguage}...`);
 
       try {
+        const start = Date.now();
         const result = await this.codeExecutionService.executeCode(
           this.content,
-          this.language,
-          15000 // 15秒超时
+          executionLanguage,
+          this.runTimeoutMs,
+          {
+            stdin: this.runStdin,
+            args: args,
+            compileTimeoutMs: this.runTimeoutMs,
+            runTimeoutMs: this.runTimeoutMs
+          }
         );
 
         this.isExecutingCode = false;
         this.layoutRefreshCounter++;
-
-        if (result.exitCode === -1) {
-          // 应该使用本地执行（这个分支实际上不会出现，因为 JS/TS 在前面已经处理）
-          this.executeLocalJavaScript();
-          return;
-        }
+        this.lastRunDurationMs = Math.max(result.duration, Date.now() - start);
+        this.lastRunExitCode = result.exitCode;
 
         // 显示执行结果
         this.consoleLogs.push('');
@@ -1199,33 +1520,65 @@ struct CodeEditor {
         }
 
         this.consoleLogs.push('');
-        this.consoleLogs.push(`[System] Execution completed in ${result.duration}ms`);
+        this.consoleLogs.push(`[System] Execution completed in ${this.lastRunDurationMs}ms`);
+        this.appendRunHistory(result.exitCode === 0, this.lastRunDurationMs);
 
       } catch (error) {
         this.isExecutingCode = false;
         this.layoutRefreshCounter++;
+        this.lastRunDurationMs = Date.now() - runStart;
+        this.lastRunExitCode = 1;
         const errMsg = error instanceof Error ? error.message : String(error);
         this.consoleLogs.push(`[System] Execution failed: ${errMsg}`);
+        this.appendRunHistory(false, this.lastRunDurationMs);
       }
 
     } else {
       // 不支持的语言
-      this.consoleLogs.push(`[System] Error: Language '${this.language}' is not supported.`);
+      this.lastRunDurationMs = Date.now() - runStart;
+      this.lastRunExitCode = 1;
+      this.consoleLogs.push(`[System] Error: Language '${executionLanguage}' is not supported.`);
       this.consoleLogs.push(`[System] Supported languages: ${this.codeExecutionService.getSupportedLanguages().join(', ')}`);
-      if (this.language === 'html') {
+      if (executionLanguage === 'html') {
         this.consoleLogs.push('[System] Tip: For HTML, please use "Preview" mode to view rendered output.');
       }
+      this.appendRunHistory(false, this.lastRunDurationMs);
     }
+  }
+
+  private getExecutionLanguage(): string {
+    return this.runLanguage === 'auto' ? this.language : this.runLanguage;
+  }
+
+  private shouldUseLocalJsRuntime(language: string): boolean {
+    return language === 'javascript' && !this.forceRemoteForJs;
+  }
+
+  private parseRunArgs(): string[] {
+    const raw = this.runArgs.trim();
+    if (!raw) {
+      return [];
+    }
+    const matches = raw.match(/(?:[^\s"]+|"[^"]*")+/g);
+    if (!matches) {
+      return [];
+    }
+    return matches.map((token: string) => token.replace(/^"(.*)"$/, '$1'));
   }
 
   /**
    * 本地执行 JavaScript 代码
    */
-  private executeLocalJavaScript() {
+  private executeLocalJavaScript(startTime: number) {
+    const args = this.parseRunArgs();
     // 准备沙箱代码
     const sandboxScript = `
       (function() {
         try {
+          globalThis.__xxcode = {
+            stdin: ${JSON.stringify(this.runStdin)},
+            args: ${JSON.stringify(args)}
+          };
           ${this.content}
         } catch (e) {
           console.error('[Runtime Error] ' + e.toString());
@@ -1237,8 +1590,16 @@ struct CodeEditor {
     // 执行
     try {
       this.webController.runJavaScript(sandboxScript);
+      this.lastRunExitCode = 0;
+      this.lastRunDurationMs = Date.now() - startTime;
+      this.consoleLogs.push('[System] Local execution dispatched.');
+      this.consoleLogs.push(`[System] Execution completed in ${this.lastRunDurationMs}ms`);
+      this.appendRunHistory(true, this.lastRunDurationMs);
     } catch (e) {
+      this.lastRunExitCode = 1;
+      this.lastRunDurationMs = Date.now() - startTime;
       this.consoleLogs.push('[System] Execution failed: ' + JSON.stringify(e));
+      this.appendRunHistory(false, this.lastRunDurationMs);
     }
   }
 
@@ -1251,6 +1612,7 @@ struct CodeEditor {
       this.content = formatted;
       this.isModified = true;
       this.lineCount = this.content.split('\n').length;
+      this.saveCurrentTabState();
       this.showToast('代码已格式化');
     } catch (e) {
       this.showToast('格式化失败');
@@ -1268,6 +1630,12 @@ struct CodeEditor {
         break;
       case 'template':
         this.openTemplateDialog();
+        break;
+      case 'run_config':
+        this.showRunConfigPanel = !this.showRunConfigPanel;
+        break;
+      case 'workspace_search':
+        this.showWorkspaceSearchPanel = !this.showWorkspaceSearchPanel;
         break;
       case 'format':
         this.formatCode();
@@ -1302,6 +1670,9 @@ struct CodeEditor {
         break;
       case 'open':
         this.openFile();
+        break;
+      case 'workspace':
+        this.openWorkspaceFolder();
         break;
       case 'import':
         this.importFileToWorkspace();
@@ -1768,17 +2139,7 @@ struct CodeEditor {
     this.language = template.language;
     
     // 自动更新文件名后缀
-    const suffixMap: Record<string, string> = {
-      'javascript': '.js',
-      'typescript': '.ts',
-      'html': '.html',
-      'css': '.css',
-      'python': '.py',
-      'json': '.json',
-      'markdown': '.md',
-      'text': '.txt'
-    };
-    const newSuffix = suffixMap[template.language] || '.txt';
+    const newSuffix = this.languageRegistry.getPreferredSuffix(template.language);
     
     // 如果是未命名文件，替换后缀
     if (this.fileName === '未命名') {

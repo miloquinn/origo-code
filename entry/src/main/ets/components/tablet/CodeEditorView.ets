@@ -1,9 +1,12 @@
 /**
  * 代码编辑器视图组件
- * 支持行号显示、语法高亮、可编辑
+ * 支持行号显示、语法高亮、可编辑、Markdown 预览、实时高亮编辑
  */
 import { ThemeColors, SyntaxToken, TokenType } from '../../models/EditorModels'
 import { SyntaxHighlightService, Token } from '../../services/SyntaxHighlightService'
+import { MarkdownService } from '../../services/MarkdownService'
+import { MarkdownPreview } from './MarkdownPreview'
+import { RichCodeEditor } from './RichCodeEditor'
 import { curves } from '@kit.ArkUI'
 
 @Component
@@ -13,6 +16,8 @@ export struct CodeEditorView {
   @Prop fontSize: number = 14
   @Prop colors: ThemeColors
   @Prop cursorLine: number = 1
+  @Prop fileName: string = ''
+  @Prop isDark: boolean = false
 
   onContentChange: (content: string) => void = () => {}
   onCursorChange: (line: number, column: number) => void = () => {}
@@ -23,8 +28,10 @@ export struct CodeEditorView {
   @State currentLine: number = 1
   @State isEditing: boolean = false
   @State editContent: string = ''
+  @State isPreviewMode: boolean = false  // Markdown 预览模式
 
   private syntaxService: SyntaxHighlightService = SyntaxHighlightService.getInstance()
+  private markdownService: MarkdownService = MarkdownService.getInstance()
   private scroller: Scroller = new Scroller()
   private lineHeight: number = 0
 
@@ -32,6 +39,17 @@ export struct CodeEditorView {
     this.lineHeight = this.fontSize * 1.7
     this.parseContent()
     this.editContent = this.content
+    // 检查是否为 Markdown 文件
+    if (this.fileName && this.markdownService.isMarkdownFile(this.fileName)) {
+      this.isPreviewMode = true
+    }
+  }
+
+  /**
+   * 判断当前文件是否为 Markdown
+   */
+  private isMarkdownFile(): boolean {
+    return this.fileName ? this.markdownService.isMarkdownFile(this.fileName) : false
   }
 
   private parseContent(): void {
@@ -46,6 +64,9 @@ export struct CodeEditorView {
       if (this.isEditing) {
         // 编辑模式 - 使用 TextArea
         this.EditMode()
+      } else if (this.isPreviewMode && this.isMarkdownFile()) {
+        // Markdown 预览模式
+        this.MarkdownPreviewMode()
       } else {
         // 查看模式 - 语法高亮显示
         this.ViewMode()
@@ -160,29 +181,55 @@ export struct CodeEditorView {
       Row() {
         Blank().layoutWeight(1)
 
-        // 编辑按钮
-        Row({ space: 8 }) {
-          Text('✏️')
-            .fontSize(16)
-          Text('编辑')
-            .fontSize(14)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(Color.White)
+        // Markdown 预览/编辑切换按钮
+        if (this.isMarkdownFile() && this.isPreviewMode) {
+          Row({ space: 8 }) {
+            Text('✏️')
+              .fontSize(16)
+            Text('编辑')
+              .fontSize(14)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(Color.White)
+          }
+          .height(44)
+          .padding({ left: 20, right: 24 })
+          .borderRadius(22)
+          .backgroundColor(this.colors.primary)
+          .shadow({
+            radius: 16,
+            color: 'rgba(10, 89, 247, 0.3)',
+            offsetX: 0,
+            offsetY: 6
+          })
+          .margin({ right: 24, bottom: 24 })
+          .onClick(() => {
+            this.isPreviewMode = false
+          })
+        } else if (!this.isEditing) {
+          // 普通编辑按钮
+          Row({ space: 8 }) {
+            Text('✏️')
+              .fontSize(16)
+            Text('编辑')
+              .fontSize(14)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(Color.White)
+          }
+          .height(44)
+          .padding({ left: 20, right: 24 })
+          .borderRadius(22)
+          .backgroundColor(this.colors.primary)
+          .shadow({
+            radius: 16,
+            color: 'rgba(10, 89, 247, 0.3)',
+            offsetX: 0,
+            offsetY: 6
+          })
+          .margin({ right: 24, bottom: 24 })
+          .onClick(() => {
+            this.isEditing = true
+          })
         }
-        .height(44)
-        .padding({ left: 20, right: 24 })
-        .borderRadius(22)
-        .backgroundColor(this.colors.primary)
-        .shadow({
-          radius: 16,
-          color: 'rgba(10, 89, 247, 0.3)',
-          offsetX: 0,
-          offsetY: 6
-        })
-        .margin({ right: 24, bottom: 24 })
-        .onClick(() => {
-          this.isEditing = true
-        })
       }
       .width('100%')
     }
@@ -214,6 +261,23 @@ export struct CodeEditorView {
             this.isEditing = false
           })
 
+        // 预览按钮（仅 Markdown）
+        if (this.isMarkdownFile()) {
+          Button('预览')
+            .type(ButtonType.Normal)
+            .fontSize(13)
+            .fontColor(this.colors.primary)
+            .backgroundColor(Color.Transparent)
+            .height(32)
+            .margin({ left: 8 })
+            .onClick(() => {
+              this.onContentChange(this.editContent)
+              this.isEditing = false
+              this.isPreviewMode = true
+              this.parseContent()
+            })
+        }
+
         // 保存按钮
         Button('保存')
           .type(ButtonType.Normal)
@@ -238,19 +302,39 @@ export struct CodeEditorView {
         color: this.colors.divider
       })
 
-      // 编辑区
-      TextArea({ text: this.editContent })
-        .fontSize(this.fontSize)
-        .fontFamily('monospace')
-        .fontColor(this.colors.textPrimary)
-        .caretColor(this.colors.primary)
-        .backgroundColor(this.colors.editorBg)
-        .padding(16)
+      // 编辑区 - 使用实时语法高亮编辑器
+      RichCodeEditor({
+        content: this.editContent,
+        language: this.language,
+        fontSize: this.fontSize,
+        colors: this.colors,
+        onContentChange: (value: string) => {
+          this.editContent = value
+        },
+        onCursorChange: (line: number, column: number) => {
+          this.currentLine = line
+          this.onCursorChange(line, column)
+        }
+      })
         .layoutWeight(1)
         .width('100%')
-        .onChange((value: string) => {
-          this.editContent = value
-        })
+    }
+    .width('100%')
+    .height('100%')
+  }
+
+  @Builder
+  MarkdownPreviewMode() {
+    Stack({ alignContent: Alignment.TopStart }) {
+      // Markdown 预览组件
+      MarkdownPreview({
+        markdown: this.content,
+        colors: this.colors,
+        isDark: this.isDark
+      })
+
+      // 编辑按钮浮层
+      this.EditFloatButton()
     }
     .width('100%')
     .height('100%')

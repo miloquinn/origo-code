@@ -30,11 +30,18 @@ export struct SearchDialog {
   
   private searchService: SearchService = SearchService.getInstance();
   private themeService: ThemeService = ThemeService.getInstance();
+  private removeThemeListener?: () => void;
 
   aboutToAppear() {
-    this.themeService.onThemeChange((theme: Theme) => {
+    this.removeThemeListener?.();
+    this.removeThemeListener = this.themeService.onThemeChange((theme: Theme) => {
       this.currentTheme = theme;
     });
+  }
+
+  aboutToDisappear() {
+    this.removeThemeListener?.();
+    this.removeThemeListener = undefined;
   }
 
   private performSearch() {

@@ -181,12 +181,14 @@ export class BreakpointService {
       }
       this.orientationCallback = null;
     }
-    
+
+    this.listeners = [];
     this.isRegistered = false;
   }
 
-  public onChange(callback: (breakpoint: Breakpoint) => void): void {
+  public onChange(callback: (breakpoint: Breakpoint) => void): () => void {
     this.listeners.push(callback);
+    return () => this.removeChangeListener(callback);
   }
 
   public removeChangeListener(callback: (breakpoint: Breakpoint) => void): void {

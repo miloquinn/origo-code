@@ -6,6 +6,7 @@ import { BreakpointService, Breakpoint } from '../../services/BreakpointService'
 import { FileItem } from '../../services/FileManagerService';
 import { Theme } from '../../services/ThemeService';
 import { FileTab } from '../../models/FileTabModel';
+import { WorkspaceSearchResult } from '../../models/WorkspaceSearchModel';
 import webview from '@ohos.web.webview';
 import { MobileLayout } from './MobileLayout';
 import { DesktopLayout } from './DesktopLayout';
@@ -29,6 +30,23 @@ export interface EditorState {
   showConsole: boolean;
   consoleLogs: string[];
   isExecutingCode: boolean;
+  showRunConfigPanel: boolean;
+  runLanguage: string;
+  runPreset: string;
+  runLanguageOptions: string[];
+  runStdin: string;
+  runArgs: string;
+  runTimeoutMs: number;
+  forceRemoteForJs: boolean;
+  showWorkspaceSearchPanel: boolean;
+  workspaceSearchQuery: string;
+  workspaceSearchResults: WorkspaceSearchResult[];
+  isWorkspaceSearching: boolean;
+  lastRunDurationMs: number;
+  lastRunExitCode: number;
+  lastRunLanguage: string;
+  lastRunMode: string;
+  runHistory: string[];
 
   // 编辑器状态
   content: string;
@@ -76,12 +94,24 @@ export interface EditorCallbacks {
   onToggleFileBrowser: () => void;
   onOpenSettings: () => void;
   onRunCode: () => void;
+  onToggleRunConfigPanel: () => void;
+  onRunLanguageChange: (language: string) => void;
+  onRunPresetChange: (preset: string) => void;
+  onRunStdinChange: (value: string) => void;
+  onRunArgsChange: (value: string) => void;
+  onRunTimeoutChange: (value: string) => void;
+  onToggleForceRemoteForJs: (isOn: boolean) => void;
+  onToggleWorkspaceSearchPanel: () => void;
+  onWorkspaceSearchQueryChange: (value: string) => void;
+  onWorkspaceSearchPerform: () => void;
+  onWorkspaceSearchOpenResult: (result: WorkspaceSearchResult) => void;
   onFormatCode: () => void;
   onToggleSearchBar: () => void;
   onTogglePreviewMode: () => void;
   onOpenTemplateDialog: () => void;
   onSaveFile: () => void;
   onOpenFile: () => void;
+  onOpenWorkspace: () => void;
   onImportFile: () => void;
   onExportFile: () => void;
 
@@ -101,6 +131,7 @@ export interface EditorCallbacks {
   // 控制台操作
   onCloseConsole: () => void;
   onClearConsole: () => void;
+  onCopyConsole: () => void;
 
   // 移动端抽屉操作
   onToggleLeftDrawer: (show: boolean) => void;
@@ -120,15 +151,22 @@ export struct ResponsiveLayout {
   // 编辑器状态和回调
   @Prop state: EditorState;
   @Prop callbacks: EditorCallbacks;
+  private removeBreakpointListener?: () => void;
 
   aboutToAppear() {
     this.currentBreakpoint = this.breakpointService.getCurrentBreakpoint();
     this.isMobile = this.breakpointService.isMobile();
 
-    this.breakpointService.onChange((breakpoint: Breakpoint) => {
+    this.removeBreakpointListener?.();
+    this.removeBreakpointListener = this.breakpointService.onChange((breakpoint: Breakpoint) => {
       this.currentBreakpoint = breakpoint;
       this.isMobile = this.breakpointService.isMobile();
     });
+  }
+
+  aboutToDisappear() {
+    this.removeBreakpointListener?.();
+    this.removeBreakpointListener = undefined;
   }
 
   build() {

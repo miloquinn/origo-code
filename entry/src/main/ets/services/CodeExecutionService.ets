@@ -14,6 +14,13 @@ export interface ExecutionResult {
   language: string;
 }
 
+export interface ExecutionOptions {
+  stdin?: string;
+  args?: string[];
+  compileTimeoutMs?: number;
+  runTimeoutMs?: number;
+}
+
 // 支持的语言配置
 interface LanguageConfig {
   name: string;
@@ -30,6 +37,10 @@ interface PistonExecuteRequest {
   language: string;
   version: string;
   files: PistonFileRequest[];
+  stdin?: string;
+  args?: string[];
+  compile_timeout?: number;
+  run_timeout?: number;
 }
 
 interface PistonRunResult {
@@ -146,9 +157,15 @@ export class CodeExecutionService {
    * @param code 代码内容
    * @param language 编程语言
    * @param timeout 超时时间（毫秒）
+   * @param options 执行选项（stdin/args/编译超时/运行超时）
    * @returns 执行结果
    */
-  async executeCode(code: string, language: string, timeout: number = 10000): Promise<ExecutionResult> {
+  async executeCode(
+    code: string,
+    language: string,
+    timeout: number = 10000,
+    options?: ExecutionOptions
+  ): Promise<ExecutionResult> {
     const startTime = Date.now();
 
     try {
@@ -164,25 +181,19 @@ export class CodeExecutionService {
         };
       }
 
-      // 对于 JavaScript/TypeScript，如果有本地 WebController，优先使用本地执行
-      if ((language === 'javascript' || language === 'typescript') && code.length < 10000) {
-        // 返回特殊标记，表示应该使用本地执行
-        return {
-          stdout: '',
-          stderr: '',
-          exitCode: -1, // -1 表示使用本地执行
-          duration: 0,
-          language
-        };
-      }
-
       // 准备请求
+      const compileTimeout = Math.max(1000, options?.compileTimeoutMs ?? timeout);
+      const runTimeout = Math.max(1000, options?.runTimeoutMs ?? timeout);
       const requestPayload: PistonExecuteRequest = {
         language: langConfig.pistonLanguage,
         version: langConfig.pistonVersion,
         files: [{
           content: code
-        }]
+        }],
+        stdin: options?.stdin ?? '',
+        args: options?.args ?? [],
+        compile_timeout: compileTimeout,
+        run_timeout: runTimeout
       };
       const requestBody = JSON.stringify(requestPayload);
 
@@ -237,49 +248,52 @@ export class CodeExecutionService {
     language: string
   ): Promise<ExecutionResult> {
     const request: http.HttpRequest = http.createHttp();
+    try {
+      const response: http.HttpResponse = await request.request(apiEndpoint, {
+        method: http.RequestMethod.POST,
+        header: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        extraData: requestBody,
+        connectTimeout: 8000,  // 连接超时 8 秒
+        readTimeout: timeout,
+        expectDataType: http.HttpDataType.STRING
+      });
 
-    const response: http.HttpResponse = await request.request(apiEndpoint, {
-      method: http.RequestMethod.POST,
-      header: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
-      extraData: requestBody,
-      connectTimeout: 8000,  // 连接超时 8 秒
-      readTimeout: timeout,
-      expectDataType: http.HttpDataType.STRING
-    });
+      const duration = Date.now() - startTime;
 
-    const duration = Date.now() - startTime;
+      if (response.responseCode === 200) {
+        const result: PistonResponse = JSON.parse(response.result as string) as PistonResponse;
 
-    if (response.responseCode === 200) {
-      const result: PistonResponse = JSON.parse(response.result as string) as PistonResponse;
-
-      // Piston API 返回格式
-      const message = result.message;
-      const runResult = result.run || (typeof message === 'object' && message !== null ? message.run : undefined);
-      if (runResult) {
-        return {
-          stdout: runResult.stdout || '',
-          stderr: runResult.stderr || '',
-          exitCode: runResult.exitCode || 0,
-          duration: runResult.cpuTime || duration,
-          language
-        };
-      } else if (typeof message === 'string' && message.length > 0) {
-        // 编译错误
-        return {
-          stdout: '',
-          stderr: message,
-          exitCode: 1,
-          duration,
-          language
-        };
+        // Piston API 返回格式
+        const message = result.message;
+        const runResult = result.run || (typeof message === 'object' && message !== null ? message.run : undefined);
+        if (runResult) {
+          return {
+            stdout: runResult.stdout || '',
+            stderr: runResult.stderr || '',
+            exitCode: runResult.exitCode || 0,
+            duration: runResult.cpuTime || duration,
+            language
+          };
+        } else if (typeof message === 'string' && message.length > 0) {
+          // 编译错误
+          return {
+            stdout: '',
+            stderr: message,
+            exitCode: 1,
+            duration,
+            language
+          };
+        }
       }
-    }
 
-    // 请求失败
-    throw new Error(`HTTP Error: ${response.responseCode}`);
+      // 请求失败
+      throw new Error(`HTTP Error: ${response.responseCode}`);
+    } finally {
+      request.destroy();
+    }
   }
 
   /**

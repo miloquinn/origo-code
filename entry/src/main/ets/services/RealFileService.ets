@@ -8,11 +8,13 @@ import { common } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
 import { FileService } from './FileService';
 import { FileItem, EditorTab } from '../models/FileModel';
+import { LanguageRegistryService } from './LanguageRegistryService';
 
 export class RealFileService implements FileService {
   private context: common.UIAbilityContext | null = null;
   private tabs: EditorTab[] = [];
   private activeTabId: string = '';
+  private languageRegistry: LanguageRegistryService = LanguageRegistryService.getInstance();
 
   /**
    * 设置上下文
@@ -182,28 +184,7 @@ export class RealFileService implements FileService {
    * 从文件名获取语言类型
    */
   public getLanguageFromFileName(fileName: string): string {
-    const ext = fileName.split('.').pop()?.toLowerCase() || '';
-    const languageMap: Record<string, string> = {
-      'js': 'javascript',
-      'ts': 'typescript',
-      'ets': 'typescript',
-      'py': 'python',
-      'java': 'java',
-      'cpp': 'cpp',
-      'c': 'c',
-      'go': 'go',
-      'rs': 'rust',
-      'md': 'markdown',
-      'html': 'html',
-      'css': 'css',
-      'scss': 'scss',
-      'json': 'json',
-      'xml': 'xml',
-      'yaml': 'yaml',
-      'yml': 'yaml',
-      'txt': 'text'
-    };
-    return languageMap[ext] || 'text';
+    return this.languageRegistry.getLanguageFromFileName(fileName);
   }
 
   /**

@@ -5,7 +5,7 @@
  * 布局结构:
  * - 顶部工具栏 (56vp): 文件按钮 + 文件名 + 菜单按钮
  * - 编辑器主体: 搜索栏 + 文件信息栏 + 编辑区域
- * - 底部操作栏 (64vp): 6个快捷操作按钮
+ * - 底部操作栏 (64vp): 7个快捷操作按钮
  * - 左侧抽屉: 文件浏览器
  * - 右侧抽屉: 功能菜单
  * - 底部面板: 标签管理
@@ -19,11 +19,14 @@ import { BottomSheet } from '../BottomSheet';
 import { MobileMenu } from '../MobileMenu';
 import { TabManagerPanel } from '../TabManagerPanel';
 import { ConsolePanel } from '../ConsolePanel';
+import { RunConfigPanel } from '../RunConfigPanel';
+import { WorkspaceSearchPanel } from '../WorkspaceSearchPanel';
 import { FileBrowser } from '../FileBrowser';
 import { IconButton } from '../IconButton';
 import { EditorState, EditorCallbacks } from './ResponsiveLayout';
 import { SyntaxHighlightService, Token } from '../../services/SyntaxHighlightService';
 import { FileItem } from '../../services/FileManagerService';
+import { WorkspaceSearchResult } from '../../models/WorkspaceSearchModel';
 
 @Component
 export struct MobileLayout {
@@ -50,12 +53,26 @@ export struct MobileLayout {
 
         // 移动端顶部工具栏
         this.buildMobileToolbar()
+        Row()
+          .width('100%')
+          .height(2)
+          .backgroundColor(`${this.state.currentTheme.colors.primary}24`)
 
         // 编辑器主区域
         Column() {
           // 搜索替换栏
           if (this.state.showSearchBar) {
             this.buildSearchBar()
+          }
+
+          // 运行配置栏
+          if (this.state.showRunConfigPanel) {
+            this.buildRunConfigPanel()
+          }
+
+          // 工作区搜索栏
+          if (this.state.showWorkspaceSearchPanel) {
+            this.buildWorkspaceSearchPanel()
           }
 
           // 文件信息栏
@@ -72,6 +89,20 @@ export struct MobileLayout {
             visible: this.state.showConsole,
             logs: this.state.consoleLogs,
             isExecuting: this.state.isExecutingCode,
+            runtimeLanguage: this.state.lastRunLanguage,
+            runtimeMode: this.state.lastRunMode,
+            lastDurationMs: this.state.lastRunDurationMs,
+            lastExitCode: this.state.lastRunExitCode,
+            recentRuns: this.state.runHistory,
+            onCopyLogs: () => {
+              this.callbacks.onCopyConsole();
+            },
+            onClearLogs: () => {
+              this.callbacks.onClearConsole();
+            },
+            onClose: () => {
+              this.callbacks.onCloseConsole();
+            },
             panelHeight: 300
           })
 
@@ -332,7 +363,7 @@ export struct MobileLayout {
 
   /**
    * 移动端底部操作栏
-   * 6个快捷操作按钮: 文件 | 标签 | 搜索 | 预览 | 保存 | 菜单
+   * 7个快捷操作按钮: 文件 | 运行 | 配置 | 搜索 | 全局搜 | 预览 | 保存
    */
   @Builder
   buildMobileActionBar(): void {
@@ -352,7 +383,7 @@ export struct MobileLayout {
         })
         IconButton({
           text: $r('app.string.btn_run'),
-          isActive: false,
+          isActive: this.state.isExecutingCode,
           bgColor: this.state.currentTheme.colors.surface,
           activeColor: this.state.currentTheme.colors.primary,
           textColor: this.state.currentTheme.colors.text,
@@ -360,6 +391,18 @@ export struct MobileLayout {
           fontSize: 16,
           onButtonClick: () => {
             this.callbacks.onRunCode();
+          }
+        })
+        IconButton({
+          text: '配置',
+          isActive: this.state.showRunConfigPanel,
+          bgColor: this.state.currentTheme.colors.surface,
+          activeColor: this.state.currentTheme.colors.primary,
+          textColor: this.state.currentTheme.colors.text,
+          btnSize: 48,
+          fontSize: 16,
+          onButtonClick: () => {
+            this.callbacks.onToggleRunConfigPanel();
           }
         })
         IconButton({
@@ -372,6 +415,18 @@ export struct MobileLayout {
           fontSize: 16,
           onButtonClick: () => {
             this.callbacks.onToggleSearchBar();
+          }
+        })
+        IconButton({
+          text: '全局搜',
+          isActive: this.state.showWorkspaceSearchPanel,
+          bgColor: this.state.currentTheme.colors.surface,
+          activeColor: this.state.currentTheme.colors.primary,
+          textColor: this.state.currentTheme.colors.text,
+          btnSize: 48,
+          fontSize: 16,
+          onButtonClick: () => {
+            this.callbacks.onToggleWorkspaceSearchPanel();
           }
         })
         IconButton({
@@ -420,6 +475,78 @@ export struct MobileLayout {
   }
 
   /**
+   * 运行配置栏
+   */
+  @Builder
+  buildRunConfigPanel(): void {
+    Column() {
+      RunConfigPanel({
+        theme: this.state.currentTheme,
+        runLanguage: this.state.runLanguage,
+        runPreset: this.state.runPreset,
+        runLanguageOptions: this.state.runLanguageOptions,
+        runArgs: this.state.runArgs,
+        runStdin: this.state.runStdin,
+        runTimeoutMs: this.state.runTimeoutMs,
+        forceRemoteForJs: this.state.forceRemoteForJs,
+        onLanguageChange: (language: string) => {
+          this.callbacks.onRunLanguageChange(language);
+        },
+        onPresetChange: (preset: string) => {
+          this.callbacks.onRunPresetChange(preset);
+        },
+        onArgsChange: (value: string) => {
+          this.callbacks.onRunArgsChange(value);
+        },
+        onStdinChange: (value: string) => {
+          this.callbacks.onRunStdinChange(value);
+        },
+        onTimeoutChange: (value: string) => {
+          this.callbacks.onRunTimeoutChange(value);
+        },
+        onToggleForceRemoteForJs: (isOn: boolean) => {
+          this.callbacks.onToggleForceRemoteForJs(isOn);
+        }
+      })
+    }
+    .width('100%')
+    .padding({ left: 12, right: 12, top: 8, bottom: 6 })
+    .backgroundColor(this.state.currentTheme.colors.surface)
+    .border({ width: { bottom: 0.5 }, color: this.state.currentTheme.colors.border })
+  }
+
+  /**
+   * 工作区搜索栏
+   */
+  @Builder
+  buildWorkspaceSearchPanel(): void {
+    Column() {
+      WorkspaceSearchPanel({
+        theme: this.state.currentTheme,
+        query: this.state.workspaceSearchQuery,
+        results: this.state.workspaceSearchResults,
+        isSearching: this.state.isWorkspaceSearching,
+        onQueryChange: (value: string) => {
+          this.callbacks.onWorkspaceSearchQueryChange(value);
+        },
+        onSearch: () => {
+          this.callbacks.onWorkspaceSearchPerform();
+        },
+        onResultClick: (result: WorkspaceSearchResult) => {
+          this.callbacks.onWorkspaceSearchOpenResult(result);
+        },
+        onClose: () => {
+          this.callbacks.onToggleWorkspaceSearchPanel();
+        }
+      })
+    }
+    .width('100%')
+    .padding({ left: 12, right: 12, top: 8, bottom: 6 })
+    .backgroundColor(this.state.currentTheme.colors.surface)
+    .border({ width: { bottom: 0.5 }, color: this.state.currentTheme.colors.border })
+  }
+
+  /**
    * 文件信息栏
    */
   @Builder
@@ -436,6 +563,17 @@ export struct MobileLayout {
         .border({
           width: 1,
           color: this.state.currentTheme.colors.primary
+        })
+
+      Text(this.getPresetLabel())
+        .fontSize(10)
+        .fontColor(this.state.currentTheme.colors.textSecondary)
+        .padding({ left: 8, right: 8, top: 3, bottom: 3 })
+        .backgroundColor(this.state.currentTheme.editor.background)
+        .borderRadius(999)
+        .border({
+          width: 1,
+          color: `${this.state.currentTheme.colors.border}A0`
         })
 
       Blank()
@@ -466,7 +604,7 @@ export struct MobileLayout {
       }
     }
     .width('100%')
-    .height(32)
+    .height(36)
     .padding({ left: 16, right: 16 })
     .backgroundColor(this.state.currentTheme.colors.surface)
     .border({ width: { bottom: 0.5 }, color: this.state.currentTheme.colors.border })
@@ -787,5 +925,18 @@ export struct MobileLayout {
       lines.push(i);
     }
     return lines;
+  }
+
+  private getPresetLabel(): string {
+    if (this.state.runPreset === 'fast') {
+      return '快速';
+    }
+    if (this.state.runPreset === 'extended') {
+      return '扩展';
+    }
+    if (this.state.runPreset === 'custom') {
+      return '自定义';
+    }
+    return '标准';
   }
 }

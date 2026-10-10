@@ -29,13 +29,20 @@ struct RecentProjects {
 
   private context: common.UIAbilityContext | null = null;
   private themeService: ThemeService = ThemeService.getInstance();
+  private removeThemeListener?: () => void;
 
   aboutToAppear() {
     this.context = this.getUIContext().getHostContext() as common.UIAbilityContext;
-    this.themeService.onThemeChange((theme: Theme) => {
+    this.removeThemeListener?.();
+    this.removeThemeListener = this.themeService.onThemeChange((theme: Theme) => {
       this.currentTheme = theme;
     });
     this.loadRecentFiles();
+  }
+
+  aboutToDisappear() {
+    this.removeThemeListener?.();
+    this.removeThemeListener = undefined;
   }
 
   private loadRecentFiles() {

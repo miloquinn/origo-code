@@ -2,6 +2,7 @@
  * 文件标签模型
  * 用于多标签编辑器
  */
+import { LanguageRegistryService } from '../services/LanguageRegistryService';
 
 export class FileTab {
   id: string;
@@ -10,6 +11,7 @@ export class FileTab {
   content: string;
   isModified: boolean;
   language: string;
+  private static languageRegistry: LanguageRegistryService = LanguageRegistryService.getInstance();
 
   constructor(
     id: string,
@@ -37,19 +39,6 @@ export class FileTab {
    * 从文件路径获取语言类型
    */
   static getLanguageFromPath(filePath: string): string {
-    const ext = filePath.substring(filePath.lastIndexOf('.') + 1).toLowerCase();
-    const langMap: Record<string, string> = {
-      'js': 'javascript',
-      'ts': 'typescript',
-      'ets': 'typescript',
-      'py': 'python',
-      'java': 'java',
-      'html': 'html',
-      'css': 'css',
-      'json': 'json',
-      'md': 'markdown',
-      'txt': 'text'
-    };
-    return langMap[ext] || 'text';
+    return FileTab.languageRegistry.getLanguageFromPath(filePath);
   }
 }

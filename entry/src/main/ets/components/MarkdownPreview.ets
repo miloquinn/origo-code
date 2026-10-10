@@ -15,14 +15,21 @@ export struct MarkdownPreview {
   private markdownService: MarkdownService = MarkdownService.getInstance();
   private themeService: ThemeService = ThemeService.getInstance();
   private webController: webview.WebviewController = new webview.WebviewController();
+  private removeThemeListener?: () => void;
 
   aboutToAppear() {
     this.updatePreview();
     
-    this.themeService.onThemeChange((theme: Theme) => {
+    this.removeThemeListener?.();
+    this.removeThemeListener = this.themeService.onThemeChange((theme: Theme) => {
       this.currentTheme = theme;
       this.updatePreview();
     });
+  }
+
+  aboutToDisappear() {
+    this.removeThemeListener?.();
+    this.removeThemeListener = undefined;
   }
 
   private updatePreview() {

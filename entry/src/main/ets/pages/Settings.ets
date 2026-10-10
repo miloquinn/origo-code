@@ -37,6 +37,7 @@ struct Settings {
   
   private context: common.UIAbilityContext | null = null;
   private themeService: ThemeService = ThemeService.getInstance();
+  private removeThemeListener?: () => void;
   
   private readonly appVersion: string = '4.0.0';
   private readonly buildNumber: string = '1';
@@ -44,13 +45,19 @@ struct Settings {
   
   aboutToAppear() {
     this.context = this.getUIContext().getHostContext() as common.UIAbilityContext;
-    this.themeService.onThemeChange((theme: Theme) => {
+    this.removeThemeListener?.();
+    this.removeThemeListener = this.themeService.onThemeChange((theme: Theme) => {
       this.currentTheme = theme;
       this.updateWindowBackground(theme);
     });
     this.themes = this.themeService.getAllThemes();
     this.loadEditorPrefs();
     this.updateWindowBackground(this.currentTheme);
+  }
+
+  aboutToDisappear() {
+    this.removeThemeListener?.();
+    this.removeThemeListener = undefined;
   }
 
   private updateWindowBackground(theme: Theme) {
