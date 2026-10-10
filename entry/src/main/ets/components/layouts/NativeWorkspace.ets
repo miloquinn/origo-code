@@ -2,9 +2,10 @@ import { HdsTabs, HdsTabsController, HdsNavigationMenuItemOptions, hdsMaterial }
 import { ComponentContent } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { EditorState, EditorCallbacks } from './ResponsiveLayout';
-import { NativePage } from '../NativePage';
+import { NativePage, NATIVE_MINI_TITLE_HEIGHT } from '../NativePage';
 import { SettingsContent } from '../SettingsContent';
-import { NativeUIService } from '../../services/NativeUIService';
+import { NativeUIService, NativePanelMaterial, NativeFullViewport, NativeTitleInset } from '../../services/NativeUIService';
+import { WideWorkspaceRail } from '../WideWorkspaceRail';
 import { CodeEditorView } from '../CodeEditorView';
 import { RunConfigPanel } from '../RunConfigPanel';
 import { WorkspaceSearchPanel } from '../WorkspaceSearchPanel';
@@ -19,13 +20,18 @@ import { webview } from '@kit.ArkWeb';
 export struct NativeWorkspace {
   @Prop @Watch('syncConsole') state: EditorState;
   @Prop callbacks: EditorCallbacks;
-  @Prop compact: boolean = true;
+  @Prop @Watch('syncLayout') compact: boolean = true;
+  @Prop windowWidth: number = 0;
   webController: webview.WebviewController = new webview.WebviewController();
   @State activeSection: number = 0;
   @State fileQuery: string = '';
   @State showRunHistory: boolean = false;
+  @State workspaceHeight: number = 600;
+  @StorageProp('topRectHeight') topRectHeight: number = 0;
   private consoleWasVisible: boolean = false;
   private consoleLogCount: number = 0;
+  private editorScroller: Scroller = new Scroller();
+  private filesScroller: Scroller = new Scroller();
   private consoleScroller: Scroller = new Scroller();
   private settingsScroller: Scroller = new Scroller();
   private legacyTabs: TabsController = new TabsController();
@@ -48,22 +54,32 @@ export struct NativeWorkspace {
     }
   }
 
+  private syncLayout(): void {
+    // HdsTabs mounts after the layout switches; its initial index comes from state.
+    if (this.compact && this.state.showConsole) { this.activeSection = 2; }
+  }
+
   private selectSection(index: number): void {
     if (index !== this.activeSection) {
       this.activeSection = index;
       if (this.modernTabs) { this.modernTabs.changeIndex(index); }
       else { this.legacyTabs.changeIndex(index); }
     }
-    if (index !== 2 && this.state.showConsole) { this.callbacks.onCloseConsole(); }
+    if (this.compact && index !== 2 && this.state.showConsole) { this.callbacks.onCloseConsole(); }
   }
 
   private pageBackground(): string {
-    return !this.compact || this.activeSection === 0 ?
+    return this.compact && this.activeSection === 0 ?
       this.state.currentTheme.editor.background : this.state.currentTheme.colors.background;
   }
 
   private floatingContentInset(): number {
     return this.compact && NativeUIService.hasFloatingTabs() ? 96 : 0;
+  }
+
+  private titleContentInset(): number {
+    return NativeUIService.hasDesignKit() ?
+      NATIVE_MINI_TITLE_HEIGHT + this.getUIContext().px2vp(this.topRectHeight) : 0;
   }
 
   private pageTitle(): ResourceStr {
@@ -82,6 +98,31 @@ export struct NativeWorkspace {
   }
 
   private headerMenuItems(): HdsNavigationMenuItemOptions[] {
+    if (this.compact) {
+      switch (this.activeSection) {
+        case 1:
+          return [
+            { content: { icon: $r('sys.symbol.folder'), label: '打开工作区', componentId: 'workspace-open',
+              action: () => this.callbacks.onOpenWorkspace() } },
+            { content: { icon: $r('sys.symbol.plus'), label: '新建文件', componentId: 'workspace-new',
+              action: () => this.callbacks.onNewFile() } }
+          ];
+        case 2:
+          const items: HdsNavigationMenuItemOptions[] = [
+            { content: { icon: $r('sys.symbol.square_on_square_fill'), label: '复制输出', componentId: 'console-copy',
+              isEnabled: this.state.consoleLogs.length > 0, action: () => this.callbacks.onCopyConsole() } },
+            { content: { icon: $r('sys.symbol.trash'), label: '清空输出', componentId: 'console-clear',
+              isEnabled: this.state.consoleLogs.length > 0, action: () => this.callbacks.onClearConsole() } }
+          ];
+          if (this.state.runHistory.length > 0) {
+            items.push({ content: { icon: $r('sys.symbol.clock'), label: this.showRunHistory ? '收起历史' : '运行历史',
+              componentId: 'console-history', action: () => { this.showRunHistory = !this.showRunHistory; } } });
+          }
+          return items;
+        case 3:
+          return [];
+      }
+    }
     return [
       { content: { icon: $r('sys.symbol.save'), label: '保存', componentId: 'workspace-save',
         action: () => this.callbacks.onSaveFile() } },
@@ -91,6 +132,16 @@ export struct NativeWorkspace {
       { content: { icon: $r('sys.symbol.more'), label: '更多', componentId: 'workspace-more',
         action: () => this.openActionsMenu() } }
     ];
+  }
+
+  private pageScrollers(): Scroller[] {
+    if (!this.compact) { return [this.editorScroller]; }
+    switch (this.activeSection) {
+      case 1: return this.filteredFiles().length > 0 ? [this.filesScroller] : [];
+      case 2: return this.state.consoleLogs.length > 0 ? [this.consoleScroller] : [];
+      case 3: return [this.settingsScroller];
+      default: return [this.editorScroller];
+    }
   }
 
   private openActionsMenu(): void {
@@ -122,25 +173,22 @@ export struct NativeWorkspace {
   @Builder
   legacyActions() {
     Row({ space: 8 }) {
-      Button({ type: ButtonType.Circle }) {
-        SymbolGlyph($r('sys.symbol.save')).fontSize(22).fontColor([this.state.currentTheme.colors.text])
-      }
-        .id('workspace-save').width(40).height(40).backgroundColor(Color.Transparent)
-        .accessibilityText('保存')
-        .onClick(() => this.callbacks.onSaveFile())
-      Button({ type: ButtonType.Circle }) {
-        SymbolGlyph($r('sys.symbol.play_fill')).fontSize(22).fontColor([this.state.currentTheme.colors.primary])
-      }
-        .id('workspace-run').width(40).height(40).backgroundColor(Color.Transparent)
-        .accessibilityText(this.state.isExecutingCode ? '正在运行' : '运行')
-        .enabled(!this.state.isExecutingCode)
-        .onClick(() => this.callbacks.onRunCode())
-      Button({ type: ButtonType.Circle }) {
-        SymbolGlyph($r('sys.symbol.more')).fontSize(22).fontColor([this.state.currentTheme.colors.text])
-      }
-        .id('workspace-more').width(40).height(40).backgroundColor(Color.Transparent)
-        .accessibilityText('更多')
-        .bindMenu(this.actionsMenu)
+      ForEach(this.headerMenuItems(), (item: HdsNavigationMenuItemOptions) => {
+        if (item.content?.componentId === 'workspace-more') {
+          Button({ type: ButtonType.Circle }) {
+            SymbolGlyph(item.content?.icon as Resource).fontSize(22).fontColor([this.state.currentTheme.colors.text])
+          }
+            .id('workspace-more').width(40).height(40).backgroundColor(Color.Transparent)
+            .accessibilityText('更多').bindMenu(this.actionsMenu)
+        } else {
+          Button({ type: ButtonType.Circle }) {
+            SymbolGlyph(item.content?.icon as Resource).fontSize(22).fontColor([this.state.currentTheme.colors.text])
+          }
+            .id(item.content?.componentId ?? '').width(40).height(40).backgroundColor(Color.Transparent)
+            .accessibilityText((item.content?.label ?? '') as string).enabled(item.content?.isEnabled ?? true)
+            .onClick(() => { item.content?.action?.(); })
+        }
+      }, (item: HdsNavigationMenuItemOptions) => item.content?.componentId ?? '')
     }
   }
 
@@ -158,6 +206,7 @@ export struct NativeWorkspace {
   fileTabs() {
     NativeFileTabBar({
       tabs: this.fileTabHeaders(), currentTabId: this.state.currentTabId, theme: this.state.currentTheme,
+      immersive: !this.compact,
       onTabClick: (tabId: string) => this.callbacks.onTabClick(tabId),
       onTabClose: (tabId: string) => this.callbacks.onTabClose(tabId),
       onNewTab: () => this.callbacks.onNewTab()
@@ -225,6 +274,7 @@ export struct NativeWorkspace {
         })
       }
       CodeEditorView({
+        scroller: this.editorScroller,
         content: this.state.content, documentId: this.state.currentTabId, language: this.state.language,
         fontSize: this.state.fontSize, lineHeight: this.state.lineHeight, showLineNumbers: this.state.showLineNumbers,
         bottomInset: this.floatingContentInset(),
@@ -251,12 +301,14 @@ export struct NativeWorkspace {
   @Builder
   files() {
     Column({ space: 12 }) {
-      Row() {
-        Text('工作区').fontSize(20).fontWeight(FontWeight.Medium).fontColor(this.state.currentTheme.colors.text)
-        Blank()
-        Button('打开').height(36).fontSize(12).onClick(() => this.callbacks.onOpenWorkspace())
-        Button('新建').height(36).fontSize(12).margin({ left: 8 }).onClick(() => this.callbacks.onNewFile())
-      }.width('100%')
+      if (!this.compact) {
+        Row() {
+          Text('工作区').fontSize(20).fontWeight(FontWeight.Medium).fontColor(this.state.currentTheme.colors.text)
+          Blank()
+          Button('打开').height(36).fontSize(12).onClick(() => this.callbacks.onOpenWorkspace())
+          Button('新建').height(36).fontSize(12).margin({ left: 8 }).onClick(() => this.callbacks.onNewFile())
+        }.width('100%')
+      }
       Text(this.state.workspacePath || '应用内文件').fontSize(12)
         .fontColor(this.state.currentTheme.colors.textSecondary).maxLines(2).width('100%')
       Search({ value: this.fileQuery, placeholder: '搜索文件名' }).height(40)
@@ -271,7 +323,7 @@ export struct NativeWorkspace {
           Button('新建文件').onClick(() => this.callbacks.onNewFile())
         }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center)
       } else {
-        List({ space: 4 }) {
+        List({ space: 4, scroller: this.filesScroller }) {
           ForEach(this.filteredFiles(), (file: FileItem) => {
             ListItem() {
               Row({ space: 12 }) {
@@ -296,26 +348,24 @@ export struct NativeWorkspace {
       }
     }
     .padding(16).width('100%').height('100%').alignItems(HorizontalAlign.Start)
-    .backgroundColor(this.state.currentTheme.colors.background)
+    .backgroundColor(this.compact ? this.state.currentTheme.colors.background : Color.Transparent)
   }
 
   @Builder
   console() {
     Column({ space: 12 }) {
-      Row({ space: 8 }) {
-        if (!this.compact) {
+      if (!this.compact) {
+        Row({ space: 8 }) {
           Text('控制台').fontSize(20).fontWeight(FontWeight.Medium).fontColor(this.state.currentTheme.colors.text)
-        }
-        Blank()
-        Button('复制').fontSize(12).height(36).onClick(() => this.callbacks.onCopyConsole())
-        Button('清空').fontSize(12).height(36).onClick(() => this.callbacks.onClearConsole())
-        if (this.state.runHistory.length > 0) {
-          Button('历史').fontSize(12).height(36).onClick(() => { this.showRunHistory = !this.showRunHistory; })
-        }
-        if (!this.compact) {
+          Blank()
+          Button('复制').fontSize(12).height(36).onClick(() => this.callbacks.onCopyConsole())
+          Button('清空').fontSize(12).height(36).onClick(() => this.callbacks.onClearConsole())
+          if (this.state.runHistory.length > 0) {
+            Button('历史').fontSize(12).height(36).onClick(() => { this.showRunHistory = !this.showRunHistory; })
+          }
           Button('收起').fontSize(12).height(36).onClick(() => this.callbacks.onCloseConsole())
-        }
-      }.width('100%')
+        }.width('100%')
+      }
       if (this.showRunHistory) {
         Scroll() {
           Column({ space: 8 }) {
@@ -352,29 +402,80 @@ export struct NativeWorkspace {
           .contentEndOffset(this.floatingContentInset())
           .onAppear(() => { this.consoleScroller.scrollEdge(Edge.Bottom); })
       }
-    }.width('100%').height('100%').padding(16).backgroundColor(this.state.currentTheme.colors.background)
+    }.width('100%').height('100%').padding(16)
+      .backgroundColor(this.compact ? this.state.currentTheme.colors.background : Color.Transparent)
+  }
+
+  private wideSidebarWidth(): number {
+    return Math.round(Math.min(320, Math.max(240, this.windowWidth * 0.22)));
+  }
+
+  private wideConsoleHeight(): number {
+    // Leave room for the editor when the software keyboard or split view reduces the height.
+    return Math.min(280, Math.max(140, this.workspaceHeight * 0.32), this.workspaceHeight * 0.45);
+  }
+
+  @Builder
+  wideWorkspace() {
+    Row({ space: 12 }) {
+      WideWorkspaceRail({
+        theme: this.state.currentTheme, showFiles: this.state.showFileBrowser, showConsole: this.state.showConsole,
+        onToggleFiles: () => this.callbacks.onToggleFileBrowser(),
+        onToggleConsole: () => this.callbacks.onToggleConsole(),
+        onOpenSettings: () => this.callbacks.onOpenSettings()
+      })
+      SideBarContainer(SideBarContainerType.Embed) {
+        Column() { this.files() }
+          .id('wide-file-panel').width('100%').height('100%').borderRadius(20).clip(true)
+          .attributeModifier(new NativePanelMaterial(this.state.currentTheme.colors.surface))
+        Column({ space: 12 }) {
+          Column() { this.editor() }
+            .id('wide-editor-panel').layoutWeight(1).width('100%').borderRadius(20).clip(true)
+          if (this.state.showConsole) {
+            Column() { this.console() }
+              .id('wide-console-panel').height(this.wideConsoleHeight()).width('100%').borderRadius(20).clip(true)
+              .attributeModifier(new NativePanelMaterial(this.state.currentTheme.colors.surface))
+          }
+        }.layoutWeight(1).width('100%').height('100%')
+      }
+      .showSideBar(this.state.showFileBrowser).showControlButton(false)
+      .sideBarWidth(this.wideSidebarWidth()).minSideBarWidth(240).maxSideBarWidth(360).minContentWidth(420)
+      .autoHide(false).divider({ strokeWidth: 12, color: Color.Transparent })
+      // Visibility comes from the workspace; delayed native transition events must not toggle it back.
+      .layoutWeight(1).height('100%').clip(true)
+    }
+    .width('100%').height('100%').padding({ left: 12, right: 12, top: 8, bottom: 20 })
+    .onAreaChange((_old: Area, area: Area) => {
+      this.workspaceHeight = Math.max(0, Number(area.height) - 28);
+    })
   }
 
   @Builder
   sections() {
     TabContent() {
       Column() { this.editor() }.width('100%').height('100%')
+        .attributeModifier(new NativeTitleInset(this.titleContentInset()))
         .backgroundColor(this.state.currentTheme.editor.background)
     }
+      .clip(false)
       .tabBar(BottomTabBarStyle.of($r('app.media.nav_editor'), '编辑')
         .iconStyle({ selectedColor: this.state.currentTheme.colors.primary, unselectedColor: this.state.currentTheme.colors.textSecondary })
         .labelStyle({ selectedColor: this.state.currentTheme.colors.primary, unselectedColor: this.state.currentTheme.colors.textSecondary }))
     TabContent() {
       Column() { this.files() }.width('100%').height('100%')
+        .attributeModifier(new NativeTitleInset(this.titleContentInset()))
         .backgroundColor(this.state.currentTheme.colors.background)
     }
+      .clip(false)
       .tabBar(BottomTabBarStyle.of($r('app.media.nav_files'), '文件')
         .iconStyle({ selectedColor: this.state.currentTheme.colors.primary, unselectedColor: this.state.currentTheme.colors.textSecondary })
         .labelStyle({ selectedColor: this.state.currentTheme.colors.primary, unselectedColor: this.state.currentTheme.colors.textSecondary }))
     TabContent() {
       Column() { this.console() }.width('100%').height('100%')
+        .attributeModifier(new NativeTitleInset(this.titleContentInset()))
         .backgroundColor(this.state.currentTheme.colors.background)
     }
+      .clip(false)
       .tabBar(BottomTabBarStyle.of($r('app.media.nav_console'), '控制台')
         .iconStyle({ selectedColor: this.state.currentTheme.colors.primary, unselectedColor: this.state.currentTheme.colors.textSecondary })
         .labelStyle({ selectedColor: this.state.currentTheme.colors.primary, unselectedColor: this.state.currentTheme.colors.textSecondary }))
@@ -383,8 +484,10 @@ export struct NativeWorkspace {
         SettingsContent({ active: this.activeSection === 3, bottomInset: this.floatingContentInset(), scroller: this.settingsScroller,
           onEditorPreferencesChange: () => this.callbacks.onEditorPreferencesChange() })
       }.width('100%').height('100%')
+        .attributeModifier(new NativeTitleInset(this.titleContentInset()))
         .backgroundColor(this.state.currentTheme.colors.background)
     }
+      .clip(false)
       .tabBar(BottomTabBarStyle.of($r('app.media.nav_settings'), $r('app.string.settings_title'))
         .iconStyle({ selectedColor: this.state.currentTheme.colors.primary, unselectedColor: this.state.currentTheme.colors.textSecondary })
         .labelStyle({ selectedColor: this.state.currentTheme.colors.primary, unselectedColor: this.state.currentTheme.colors.textSecondary }))
@@ -409,29 +512,20 @@ export struct NativeWorkspace {
             materialType: NativeUIService.materialType(), materialLevel: hdsMaterial.MaterialLevel.ADAPTIVE
           }
         })
-        .width('100%').height('100%').backgroundColor(this.pageBackground())
+        // The internal pager must cover the same viewport as the settings list.
+        .attributeModifier(new NativeFullViewport())
+        .width('100%').backgroundColor(this.pageBackground())
       } else {
         Tabs({ barPosition: BarPosition.End, index: this.activeSection, controller: this.legacyTabs }) {
           this.sections()
         }
         .onChange((index: number) => this.selectSection(index))
         .scrollable(false).barMode(BarMode.Fixed).animationDuration(200)
-        .barBackgroundColor(this.state.currentTheme.colors.surface).width('100%').height('100%')
+        .barBackgroundColor(this.state.currentTheme.colors.surface).width('100%')
+        .attributeModifier(new NativeFullViewport())
       }
     } else {
-      Row() {
-        if (this.state.showFileBrowser) {
-          Column() { this.files() }.width(280).height('100%')
-          Divider().vertical(true).color(this.state.currentTheme.colors.border)
-        }
-        Column() {
-          Column() { this.editor() }.layoutWeight(1).width('100%')
-          if (this.state.showConsole) {
-            Divider().color(this.state.currentTheme.colors.border)
-            Column() { this.console() }.height(240).width('100%')
-          }
-        }.layoutWeight(1).height('100%')
-      }.width('100%').height('100%')
+      this.wideWorkspace()
     }
   }
 
@@ -459,7 +553,7 @@ export struct NativeWorkspace {
         NativePage({ title: this.pageTitle(), showBack: false,
           theme: this.state.currentTheme, pageBackground: this.pageBackground(),
           menus: this.headerMenuItems(), legacyActions: () => { this.legacyActions(); },
-          scrollControllers: () => this.compact && this.activeSection === 3 ? [this.settingsScroller] : [],
+          scrollControllers: () => this.pageScrollers(),
           content: () => { this.workspace(); } })
         // This offscreen Web is the existing local JavaScript runner, not the editor UI.
         Web({ src: 'about:blank', controller: this.webController })

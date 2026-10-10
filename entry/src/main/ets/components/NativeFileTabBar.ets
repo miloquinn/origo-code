@@ -2,6 +2,7 @@ import { curves } from '@kit.ArkUI';
 import { accessibility } from '@kit.AccessibilityKit';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import { Theme } from '../services/ThemeService';
+import { NativePanelMaterial } from '../services/NativeUIService';
 
 // Keep document contents out of the UI props; headers need only these three fields.
 export interface NativeFileTab {
@@ -23,6 +24,7 @@ export struct NativeFileTabBar {
   @Prop @Watch('onTabsChange') tabs: NativeFileTab[] = [];
   @Prop @Watch('onTabsChange') currentTabId: string = '';
   @Prop theme: Theme;
+  @Prop immersive: boolean = false;
   onTabClick: (tabId: string) => void = () => {};
   onTabClose: (tabId: string) => void = () => {};
   onNewTab: () => void = () => {};
@@ -104,7 +106,7 @@ export struct NativeFileTabBar {
 
   @Builder
   private fileTab(tab: NativeFileTab) {
-    Button({ type: ButtonType.Normal }) {
+    Button({ type: ButtonType.Capsule }) {
       Row({ space: 6 }) {
         Text(tab.fileName)
           .fontSize(13)
@@ -121,7 +123,6 @@ export struct NativeFileTabBar {
     .height(44)
     .constraintSize({ minWidth: 72 })
     .padding({ left: 14, right: 14 })
-    .borderRadius(16)
     .backgroundColor(tab.id === this.currentTabId ? this.theme.colors.surface : Color.Transparent)
     .scale({
       x: !this.reduceMotion && this.pressedId === tab.id ? 0.94 : 1,
@@ -171,13 +172,12 @@ export struct NativeFileTabBar {
         onDisappear: () => { this.menuTabId = ''; }
       })
 
-      Button({ type: ButtonType.Normal }) {
+      Button({ type: ButtonType.Circle }) {
         SymbolGlyph($r('sys.symbol.plus')).fontSize(20).fontColor([this.theme.colors.primary])
       }
         .id('new-file-tab')
         .width(44).height(44)
         .backgroundColor(Color.Transparent)
-        .borderRadius(16)
         .margin({ right: 8 })
         .scale({
           x: !this.reduceMotion && this.pressedId === 'new' ? 0.94 : 1,
@@ -191,6 +191,6 @@ export struct NativeFileTabBar {
         .accessibilityText('新建文件标签')
     }
     .width('100%').height(52)
-    .backgroundColor(this.theme.colors.background)
+    .attributeModifier(new NativePanelMaterial(this.theme.colors.background, this.immersive))
   }
 }

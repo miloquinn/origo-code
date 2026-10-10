@@ -21,17 +21,21 @@ hvigorw --mode module -p product=default -p module=entry@default -p buildMode=de
 
 `NativePage` 统一标题栏、主题和系统栏；`NativeWorkspace` 按实际容器宽度切换手机标签和大屏侧栏（840 vp）。手机悬浮导航包含编辑、文件、控制台和设置，顶部原生小标题随当前标签切换。设置标签与独立设置页面共用 `SettingsContent`，字体、行高和行号修改立即同步到编辑器。编辑区统一使用 ArkUI `RichEditor` 实时高亮，收起键盘即可阅读，设置使用原生 Select、Slider、Toggle，运行配置和模板预览使用系统 Sheet，文件操作使用系统 Menu。
 
-API 20 及以上的工作区与二级页面使用 UI Design Kit `HdsNavigation`；API 23 及以上启用 HDS 系统小标题，API 20–22 使用兼容标题，较低版本使用 ArkUI `Navigation` 标准标题。保存、运行、更多使用系统 Symbol 图标，直接放入原生标题栏菜单，不再占用单独的文字操作行。HDS 顶栏与菜单按钮通过 `systemMaterialEffect` 使用沉浸光感材质，手机悬浮导航通过 `HdsTabs.barFloatingStyle` 使用同一套系统材质。模块元数据 `ohos.arkui.UIMaterial.state=enable` 开启应用材质。效果跟随系统材质策略和算力等级，旧系统使用标准 ArkUI 导航和标签，不调用新材质接口。编辑正文保留清晰的主题背景。
+API 20 及以上的工作区与二级页面使用 UI Design Kit `HdsNavigation`；API 23 及以上启用 HDS 系统小标题，API 20–22 使用兼容标题，较低版本使用 ArkUI `Navigation` 标准标题。编辑页的保存、运行、更多使用系统 Symbol 图标，直接放入原生标题栏菜单，不再占用单独的文字操作行。HDS 顶栏与菜单按钮通过 `systemMaterialEffect` 使用沉浸光感材质，手机悬浮导航通过 `HdsTabs.barFloatingStyle` 使用同一套系统材质。模块元数据 `ohos.arkui.UIMaterial.state=enable` 开启应用材质。效果跟随系统材质策略和算力等级，旧系统使用标准 ArkUI 导航和标签，不调用新材质接口。编辑正文保留清晰的主题背景。
 
 设置中的字号、行高和行号附带原生代码预览；滑块操作结束时保存，返回设置时重新读取偏好。API 20 且支持完整 HDS 组件时，快捷入口和版本信息使用 `HdsListItemCard`；大屏设置内容居中并限制为 760 vp。API 23 及以上直接在 `HdsNavigation` 上启用 `withTheme({ enableThemeColorMode: true })`，使原生标题随应用主题切换。
 
-悬浮导航采用内容重叠布局：各标签的滚动视口延伸到屏幕底边，导航区域不再缩短视口。列表通过 `contentEndOffset` 保留末项滚动空间，编辑区在滚动内容内部保留末尾空间。`NativePage` 明确忽略底部系统布局安全区；系统手势区和导航遮挡只影响末尾滚动距离。
+悬浮导航采用内容重叠布局：各标签的滚动视口延伸到屏幕底边，导航区域不再缩短视口。设置列表和标签容器通过 `NativeFullViewport` 同时扩展布局位置与尺寸；API 20 及以上使用 `LayoutPolicy.matchParent` 并忽略上下布局安全区，避免百分比高度只上移列表、留下底部空白。列表通过 `contentEndOffset` 保留末项滚动空间，编辑区在滚动内容内部保留末尾空间。`NativePage` 明确忽略底部系统布局安全区；系统手势区和导航遮挡只影响末尾滚动距离。较低版本保留百分比高度，不调用组件安全区接口。
 
-顶栏采用 HDS 原生毛玻璃：API 23 及以上使用渐变模糊与系统材质，API 20–22 使用兼容的普通模糊。设置列表的 `Scroller` 通过 `bindToScrollable` 绑定导航，使标题材质随内容滚动变化；工作区切换标签时重新取得当前列表控制器。新版标题使用系统材质底色，旧版滚动模糊使用应用主题的半透明底色，避免系统浅色时手动深色主题出现亮色顶栏。深浅色文字与图标在滚动前后均使用应用主题颜色。`maskExtraHeight` 设为 0，防止模糊遮罩延伸到正文工具按钮并拦截点击。
+顶栏采用 HDS 原生毛玻璃：API 23 及以上使用渐变模糊与系统材质，静止时保留 12 的模糊半径，滚动后过渡到 20；API 20–22 使用兼容的普通模糊。编辑、文件、控制台和设置分别提供自己的 `Scroller`，通过 `bindToScrollable` 绑定当前页面，空列表不绑定尚未挂载的控制器。设置列表延伸到原生标题栏背后，首项避让距离使用窗口测得的状态栏高度与 HDS MINI 标准标题高度；标签内容不裁剪这一重叠区域，因此文字和卡片可真正透过顶栏模糊。新版标题使用系统材质底色，旧版滚动模糊使用应用主题的半透明底色；深浅色文字与图标在滚动前后均使用应用主题颜色。`maskExtraHeight` 设为 0，防止模糊遮罩延伸到正文工具按钮并拦截点击。
+
+手机各页面分别配置标题栏菜单：编辑页为保存、运行、更多；文件页为打开工作区、新建文件；控制台为复制输出、清空输出，有运行记录时提供运行历史；设置页不提供编辑操作，设置项自行保存。文件页和控制台的正文不再重复显示同一组操作。低版本标准导航使用相同的菜单配置。运行 `scripts/native-page-actions.py --device <设备地址>` 验证页面切换、标题及操作隔离、新建文件入口和文档保留；大屏附加 `--wide`。
 
 本地 JavaScript 执行复用一个保持挂载的 ArkWeb 实例，输出通过回调进入页面状态。编辑器本身为原生控件。主题选择存入本地 preferences，重启后恢复；新安装默认跟随系统深浅色，EntryAbility 配置变化通知 ThemeService。
 
-文件 tab 栏由 `NativeFileTabBar` 共用于手机和宽屏工作区：原生横向 List 提供链式弹性滚动和边缘回弹，Button 提供按压缩放与弹簧恢复，右侧加号保持固定。新增、切换、关闭标签及窗口宽度变化时自动显示当前标签；正常编辑不会重置用户的滚动位置。长按使用系统 Menu 关闭标签，API 23 及以上跟随系统“减弱动效”设置。独立的“文件”按钮已移除，手机使用底部文件标签，大屏可在“更多”菜单切换文件列表。
+文件 tab 栏由 `NativeFileTabBar` 共用于手机和宽屏工作区：原生横向 List 提供链式弹性滚动和边缘回弹，胶囊型 Button 提供完整药丸轮廓、按压缩放与弹簧恢复，右侧圆形加号保持固定。新增、切换、关闭标签及窗口宽度变化时自动显示当前标签；正常编辑不会重置用户的滚动位置。长按使用系统 Menu 关闭标签，API 23 及以上跟随系统“减弱动效”设置。手机使用底部文件标签，大屏常驻导航轨提供文件、控制台和设置入口，“更多”菜单也可切换文件列表。
+
+大屏由 `WideWorkspaceRail`、原生 `SideBarContainer`、编辑区和控制台组成。侧栏初始宽度按窗口宽度调整至 240–320 vp，可拖动分隔区调整至 360 vp；控制台高度随实际可用高度调整，最多占 45%，收起文件与控制台后空间交还编辑区。API 26 且设备支持时，导航轨、文件侧栏、文件 tab 栏和控制台通过 `uiMaterial.ImmersiveMaterial` 使用系统沉浸光感与触摸光反馈；API 12–25 和不支持材质的设备使用主题表面色。正文保持不透明背景，切换文件不会自动关闭大屏控制台。
 
 官方接口说明：[HdsNavigation](https://developer.huawei.com/consumer/en/doc/harmonyos-references/ui-design-hdsnavigation)、[HdsTabs](https://developer.huawei.com/consumer/cn/doc/harmonyos-references/ui-design-hdstabs)、[HDS 系统材质](https://developer.huawei.com/consumer/cn/doc/harmonyos-guides/ui-design-hds-component-material)。
 
@@ -43,9 +47,15 @@ API 20 及以上的工作区与二级页面使用 UI Design Kit `HdsNavigation`�
 . .\env.ps1
 python scripts/native-ui-smoke.py --device 127.0.0.1:5555 --output entry/build/native-ui-review/phone
 python scripts/native-ui-smoke.py --device 127.0.0.1:10010 --wide --output entry/build/native-ui-review/tablet
+python scripts/native-settings-edge-smoke.py --device 127.0.0.1:5555 --output entry/build/native-ui-review/edge-settings-phone
+python scripts/native-wide-layout-smoke.py --device 127.0.0.1:10026 --wide --output entry/build/native-ui-review/wide-layout
 ```
 
 脚本创建唯一命名的测试文件，检查原生输入、中文增量编辑、收起键盘后的阅读与撤销/重做、扩展命令、保存状态、本地 JS 输出、查找、设置返回、文件重开和重复运行，并保存界面截图。`--wide` 用于宽度至少 840 vp 的窗口。模拟器首次使用需完成应用欢迎页和输入法初始化。测试产物在 Git 忽略的 `entry/build/native-ui-review` 中。
+
+设置专项检查覆盖设置标签和独立设置页的深浅主题，验证列表覆盖顶栏背后及页面底边、首项位于标题下方、末项滚动后完整避开底栏，并检查返回编辑器后文档保留；检查结束后恢复原主题。大屏使用 `--wide` 检查独立设置页。
+
+大屏专项检查覆盖侧栏收起后的空间回收、控制台展开与收起、运行结果和正文同时显示、文件切换保留控制台，以及深浅主题下的可读性。端口按 `hdc list targets` 的实际结果指定。
 
 ## 编辑器内核与扩展检查
 

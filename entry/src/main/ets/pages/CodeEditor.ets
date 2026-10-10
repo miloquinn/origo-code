@@ -1024,6 +1024,9 @@ struct CodeEditor {
       },
 
       // 控制台操作
+      onToggleConsole: (): void => {
+        this.showConsole = !this.showConsole;
+      },
       onCloseConsole: (): void => {
         this.showConsole = false;
       },

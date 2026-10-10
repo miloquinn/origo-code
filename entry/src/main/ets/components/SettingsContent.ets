@@ -7,7 +7,8 @@ import { HdsListItemCard, SuffixArrow, SuffixText } from '@kit.UIDesignKit';
 import { bundleManager, common, Want } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { ThemeService, Theme } from '../services/ThemeService';
-import { NativeUIService } from '../services/NativeUIService';
+import { NativeUIService, NativeFullViewport } from '../services/NativeUIService';
+import { NATIVE_MINI_TITLE_HEIGHT } from './NativePage';
 import pasteboard from '@ohos.pasteboard';
 
 interface DialogResult {
@@ -19,6 +20,7 @@ export struct SettingsContent {
   @Prop @Watch('refreshSettings') active: boolean = true;
   @Prop bottomInset: number = 0;
   scroller: Scroller = new Scroller();
+  @StorageProp('topRectHeight') topRectHeight: number = 0;
   @StorageProp('bottomRectHeight') bottomRectHeight: number = 0;
   onEditorPreferencesChange: () => void = () => {};
 
@@ -181,9 +183,12 @@ export struct SettingsContent {
       ListItem() { this.buildAboutSection() }
       ListItem() { this.buildFeedbackSection() }
     }
-    .width('100%').constraintSize({ maxWidth: 760 }).height('100%')
+    .width('100%').constraintSize({ maxWidth: 760 })
+    .attributeModifier(new NativeFullViewport())
     .padding({ left: 16, right: 16 }).scrollBar(BarState.Auto)
-    .contentStartOffset(16)
+    // The expanded viewport begins at the window's top; keep the first item below the title at rest.
+    .contentStartOffset(16 + (NativeUIService.hasDesignKit() ?
+      NATIVE_MINI_TITLE_HEIGHT + this.getUIContext().px2vp(this.topRectHeight) : 0))
     .contentEndOffset(16 + this.bottomInset + this.getUIContext().px2vp(this.bottomRectHeight))
     .backgroundColor(this.currentTheme.colors.background)
   }

@@ -44,6 +44,28 @@ export class NativeUIService {
   }
 }
 
+// Expand both the position and size; a percentage height leaves the viewport shortened.
+export class NativeFullViewport implements AttributeModifier<CommonAttribute> {
+  applyNormalAttribute(component: CommonAttribute): void {
+    if (NativeUIService.hasComponentSafeArea()) {
+      component.height(LayoutPolicy.matchParent)
+        .ignoreLayoutSafeArea([LayoutSafeAreaType.SYSTEM], [LayoutSafeAreaEdge.TOP, LayoutSafeAreaEdge.BOTTOM]);
+    } else {
+      component.height('100%');
+    }
+  }
+}
+
+export class NativeTitleInset implements AttributeModifier<CommonAttribute> {
+  private topInset: number;
+  constructor(topInset: number) { this.topInset = topInset; }
+  applyNormalAttribute(component: CommonAttribute): void {
+    if (NativeUIService.hasComponentSafeArea()) {
+      component.safeAreaPadding({ top: this.topInset });
+    }
+  }
+}
+
 export class NativeActionMaterial implements AttributeModifier<ButtonAttribute> {
   private textColor: string;
   constructor(textColor: string = '#FFFFFF') { this.textColor = textColor; }
@@ -56,6 +78,33 @@ export class NativeActionMaterial implements AttributeModifier<ButtonAttribute> 
         lightEffect: {}
       }));
       button.fontColor(this.textColor);
+    }
+  }
+}
+
+// Keep system material separate from text surfaces. Older runtimes use the theme surface.
+export class NativePanelMaterial implements AttributeModifier<CommonAttribute> {
+  private fallbackColor: string;
+  private enabled: boolean;
+  private floating: boolean;
+
+  constructor(fallbackColor: string, enabled: boolean = true, floating: boolean = false) {
+    this.fallbackColor = fallbackColor;
+    this.enabled = enabled;
+    this.floating = floating;
+  }
+
+  applyNormalAttribute(panel: CommonAttribute): void {
+    if (this.enabled && NativeUIService.hasInteractiveMaterial()) {
+      panel.systemMaterial(new uiMaterial.ImmersiveMaterial({
+        style: this.floating ? uiMaterial.ImmersiveStyle.THIN : uiMaterial.ImmersiveStyle.REGULAR,
+        interactive: false,
+        applyShadow: this.floating,
+        lightEffect: {}
+      }));
+    } else {
+      if (deviceInfo.sdkApiVersion >= 26) { panel.systemMaterial(undefined); }
+      panel.backgroundColor(this.fallbackColor);
     }
   }
 }

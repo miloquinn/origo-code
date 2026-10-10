@@ -7,6 +7,9 @@ import { Theme, ThemeService } from '../services/ThemeService';
 import { NativeUIService } from '../services/NativeUIService';
 import { SystemBarService } from '../services/SystemBarService';
 
+// HDS MINI's single-title area, excluding the window's measured status-bar inset.
+export const NATIVE_MINI_TITLE_HEIGHT: number = 56;
+
 @Component
 export struct NativePage {
   @Prop title: ResourceStr = '元代码';
@@ -79,7 +82,10 @@ export struct NativePage {
       }
     };
     // Keep application theme colors as the native backdrop changes during scrolling.
-    options.style!.scrollEffectStyle = { contentStyle: options.style!.originalStyle!.contentStyle };
+    options.style!.scrollEffectStyle = {
+      backgroundStyle: { maskExtraHeight: 0 },
+      contentStyle: options.style!.originalStyle!.contentStyle
+    };
     if (!NativeUIService.hasFloatingTabs()) {
       // Older HDS follows system colors; tint its native blur for an application-selected theme.
       options.style!.originalStyle!.backgroundStyle!.backgroundColor =
@@ -93,6 +99,9 @@ export struct NativePage {
       options.enableComponentSafeArea = true;
     }
     if (NativeUIService.hasFloatingTabs()) {
+      // Keep native glass visible at rest, then soften it as content scrolls underneath.
+      options.style!.originalStyle!.backgroundStyle!.blurRadius = 12;
+      options.style!.scrollEffectStyle.backgroundStyle!.blurRadius = 20;
       options.style!.systemMaterialEffect = {
         materialType: NativeUIService.materialType(), materialLevel: hdsMaterial.MaterialLevel.ADAPTIVE
       };

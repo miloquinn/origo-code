@@ -4,6 +4,7 @@ import { DocumentStore, DocumentSession } from '../core/document/DocumentStore';
 
 @Component
 export struct CodeEditorView {
+  scroller: Scroller = new Scroller();
   @Prop @Watch('syncExternalContent') content: string = '';
   @Prop @Watch('syncExternalContent') documentId: string = 'untitled';
   @Prop @Watch('refreshStyles') language: string = 'text';
@@ -151,7 +152,7 @@ export struct CodeEditorView {
   }
 
   build() {
-    Scroll() {
+    Scroll(this.scroller) {
       Row() {
         if (this.showLineNumbers) {
           Text(this.lineNumbers).width(48).fontFamily('monospace').fontSize(this.fontSize)

@@ -126,6 +126,7 @@ export interface EditorCallbacks {
   onContentChange: (content: string) => void;
 
   // 控制台操作
+  onToggleConsole: () => void;
   onCloseConsole: () => void;
   onClearConsole: () => void;
   onCopyConsole: () => void;
@@ -143,6 +144,7 @@ export interface EditorCallbacks {
 @Component
 export struct ResponsiveLayout {
   @State compact: boolean = true;
+  @State windowWidth: number = 0;
 
   // 编辑器状态和回调
   @Prop state: EditorState;
@@ -156,10 +158,12 @@ export struct ResponsiveLayout {
         state: this.state,
         callbacks: this.callbacks,
         webController: this.webController,
-        compact: this.compact
+        compact: this.compact,
+        windowWidth: this.windowWidth
       })
     }.width('100%').height('100%')
     .onAreaChange((_old: Area, area: Area) => {
+      this.windowWidth = Number(area.width);
       const compact = Number(area.width) < 840;
       if (compact !== this.compact) {
         this.compact = compact;

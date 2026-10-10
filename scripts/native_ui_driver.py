@@ -5,6 +5,7 @@ The test creates one uniquely named file in the app's internal workspace.
 """
 import argparse
 import json
+import os
 import re
 import shlex
 import shutil
@@ -22,6 +23,8 @@ if not args.hdc:
     parser.error('hdc is missing; dot-source env.ps1 first')
 output = Path(args.output).resolve()
 output.mkdir(parents=True, exist_ok=True)
+remote_layout = f'/data/local/tmp/origo-review-{os.getpid()}.json'
+remote_screenshot = f'/data/local/tmp/origo-review-{os.getpid()}.jpeg'
 
 
 def hdc(*command):
@@ -37,8 +40,8 @@ def shell(*command):
 
 
 def nodes():
-    shell('uitest', 'dumpLayout', '-p', '/data/local/tmp/origo-review.json')
-    hdc('file', 'recv', '/data/local/tmp/origo-review.json', str(output / 'layout.json'))
+    shell('uitest', 'dumpLayout', '-p', remote_layout)
+    hdc('file', 'recv', remote_layout, str(output / 'layout.json'))
     result = []
 
     def walk(node):
@@ -92,12 +95,15 @@ def fill(kind, text, occurrence=0):
             shell('uitest', 'uiInput', 'text', character)
     else:
         shell('uitest', 'uiInput', 'inputText', *target, text)
-    shell('uitest', 'uiInput', 'keyEvent', 'Back')
+    # Some wide emulators accept text with a hardware keyboard and show no IME window.
+    # Sending Back in that state leaves the app instead of dismissing a keyboard.
+    if any('inputmethod' in node.get('bundleName', '') or node.get('type') == 'Keyboard' for node in nodes()):
+        shell('uitest', 'uiInput', 'keyEvent', 'Back')
 
 
 def screenshot(name):
-    shell('snapshot_display', '-f', '/data/local/tmp/origo-review.jpeg')
-    hdc('file', 'recv', '/data/local/tmp/origo-review.jpeg', str(output / (name + '.jpeg')))
+    shell('snapshot_display', '-f', remote_screenshot)
+    hdc('file', 'recv', remote_screenshot, str(output / (name + '.jpeg')))
 
 
 def check(name, condition):
