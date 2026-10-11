@@ -37,7 +37,7 @@ export struct SettingsContent {
 
   @State appVersion: string = '—';
   @State buildNumber: string = '—';
-  private readonly gitCodeUrl: string = 'https://gitcode.com/KeloYuan/xxCode';
+  private readonly repositoryUrl: string = 'https://github.com/miloquinn/origo-code';
 
   aboutToAppear() {
     this.context = this.getUIContext().getHostContext() as common.UIAbilityContext;
@@ -402,11 +402,11 @@ export struct SettingsContent {
         Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
         this.buildItem($r('app.string.settings_app_name'), '元代码', false)
         Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
-        this.buildItem($r('app.string.settings_developer'), '谢旺涛，张思怡', false)
+        this.buildItem($r('app.string.settings_developer'), '谢旺涛', false)
         Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
         this.buildItem('运营', '张思怡', false)
         Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
-        this.buildLinkItem('开源地址', 'GitCode', $r('app.media.gitcode'), () => {
+        this.buildLinkItem('开源地址', 'GitHub', () => {
           this.showOpenSourceDialog();
         })
 
@@ -474,17 +474,13 @@ export struct SettingsContent {
   }
 
   @Builder
-  buildLinkItem(label: ResourceStr | string, value: string, icon: Resource, onClick?: () => void) {
+  buildLinkItem(label: ResourceStr | string, value: string, onClick?: () => void) {
     Row() {
       Text(label)
         .fontSize(16)
         .fontColor(this.currentTheme.colors.text)
       Blank()
       Row({ space: 6 }) {
-        Image(icon)
-          .width(20)
-          .height(20)
-          .objectFit(ImageFit.Contain)
         Text(value)
           .fontSize(14)
           .fontColor(this.currentTheme.colors.textSecondary)
@@ -503,24 +499,24 @@ export struct SettingsContent {
   private showOpenSourceDialog(): void {
     this.getUIContext().getPromptAction().showDialog({
       title: '开源地址',
-      message: `这是 GitCode 上的开源地址，欢迎大家共创：\n${this.gitCodeUrl}`,
+      message: `这是 GitHub 上的开源地址，欢迎大家共创：\n${this.repositoryUrl}`,
       buttons: [
         { text: '复制链接', color: this.currentTheme.colors.primary },
         { text: '关闭', color: this.currentTheme.colors.textSecondary }
       ]
     }).then((result: DialogResult) => {
       if (result.index === 0) {
-        this.copyGitCodeUrl();
+        this.copyRepositoryUrl();
       }
     }).catch((err: Error) => {
       console.error('showDialog error:', err.message);
     });
   }
 
-  private copyGitCodeUrl(): void {
+  private copyRepositoryUrl(): void {
     try {
       const pasteboardInstance = pasteboard.getSystemPasteboard();
-      const pasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, this.gitCodeUrl);
+      const pasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, this.repositoryUrl);
       pasteboardInstance.setData(pasteData).then(() => {
         this.getUIContext().getPromptAction().showToast({ message: '链接已复制' });
       }).catch((err: Error) => {
