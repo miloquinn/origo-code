@@ -398,7 +398,7 @@
     },
     {
       "name": "internet_permission_reason",
-      "value": "用于执行 Python、Java 等代码（远程 API 服务）"
+      "value": "用于 ArkWeb 本地运行环境的资源访问，不上传代码"
     }
   ]
 }

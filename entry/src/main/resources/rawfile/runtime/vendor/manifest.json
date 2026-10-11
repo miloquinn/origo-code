@@ -1,0 +1,52 @@
+{
+  "pyodide/pyodide.js": {
+    "url": "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.js",
+    "sha256": "b4cb23a53aba19c221659b9fb40a2f18281d685691dc06647fb0afd0681baf98",
+    "bytes": 14913
+  },
+  "pyodide/pyodide.asm.js": {
+    "url": "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.asm.js",
+    "sha256": "6b4c90de5b7172873f04f21884d0e9d2274e305fe32116558fe3e4fbe3618d51",
+    "bytes": 1255688
+  },
+  "pyodide/pyodide.asm.wasm": {
+    "url": "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide.asm.wasm",
+    "sha256": "a50dd1843f805a0b7c45b61037ee0d7b26dfe85efe0e18ef95a34ad24e401f5f",
+    "bytes": 10105545
+  },
+  "pyodide/python_stdlib.zip": {
+    "url": "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/python_stdlib.zip",
+    "sha256": "16611534726e5d8ac2bd8f926410b2dcb8d6f49aa24913463533b457a2115c16",
+    "bytes": 2360737
+  },
+  "pyodide/pyodide-lock.json": {
+    "url": "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/pyodide-lock.json",
+    "sha256": "9c45b916001a750f4102fc287494f3eab215909c7535c626a20db80fd6333e2c",
+    "bytes": 112205
+  },
+  "pyodide/LICENSE": {
+    "url": "https://raw.githubusercontent.com/pyodide/pyodide/0.27.7/LICENSE",
+    "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5",
+    "bytes": 16725
+  },
+  "pyodide/PYTHON-LICENSE": {
+    "url": "https://raw.githubusercontent.com/python/cpython/v3.12.7/LICENSE",
+    "sha256": "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf",
+    "bytes": 13936
+  },
+  "typescript/typescript.js": {
+    "url": "https://cdn.jsdelivr.net/npm/typescript@5.9.3/lib/typescript.js",
+    "sha256": "3ae902c92cc44dace175c0e69e13a4b0899f6983c6121d76b9ab8dd5795e7675",
+    "bytes": 9112572
+  },
+  "typescript/LICENSE.txt": {
+    "url": "https://cdn.jsdelivr.net/npm/typescript@5.9.3/LICENSE.txt",
+    "sha256": "a7d00bfd54525bc694b6e32f64c7ebcf5e6b7ae3657be5cc12767bce74654a47",
+    "bytes": 9197
+  },
+  "typescript/ThirdPartyNoticeText.txt": {
+    "url": "https://cdn.jsdelivr.net/npm/typescript@5.9.3/ThirdPartyNoticeText.txt",
+    "sha256": "1af3c68039c57e539422da82a4faada506ce6d0ea6f90e0b699d02dbcdb7a90c",
+    "bytes": 37824
+  }
+}

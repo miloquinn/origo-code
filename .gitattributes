@@ -1,0 +1,4 @@
+# Keep vendored runtimes byte-for-byte identical to their SHA-256 receipts.
+entry/src/main/resources/rawfile/runtime/vendor/** binary
+entry/src/main/resources/rawfile/runtime/vendor/manifest.json text eol=lf diff
+examples/plugins/**/toolchain-lock.json text eol=lf

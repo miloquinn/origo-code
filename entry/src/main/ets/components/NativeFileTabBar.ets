@@ -106,42 +106,62 @@ export struct NativeFileTabBar {
 
   @Builder
   private fileTab(tab: NativeFileTab) {
-    Button({ type: ButtonType.Capsule }) {
-      Row({ space: 6 }) {
-        Text(tab.fileName)
-          .fontSize(13)
-          .fontWeight(tab.id === this.currentTabId ? FontWeight.Medium : FontWeight.Regular)
-          .fontColor(tab.id === this.currentTabId ? this.theme.colors.primary : this.theme.colors.textSecondary)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .constraintSize({ maxWidth: 180 })
-        Row().width(6).height(6).borderRadius(3).backgroundColor(this.theme.colors.primary)
-          .opacity(tab.isModified ? 1 : 0).accessibilityLevel('no')
+    Row() {
+      Button({ type: ButtonType.Capsule }) {
+        Row({ space: 6 }) {
+          Text(tab.fileName)
+            .fontSize(13)
+            .fontWeight(tab.id === this.currentTabId ? FontWeight.Medium : FontWeight.Regular)
+            .fontColor(tab.id === this.currentTabId ? this.theme.colors.primary : this.theme.colors.textSecondary)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .constraintSize({ maxWidth: 180 })
+          Row().width(6).height(6).borderRadius(3).backgroundColor(this.theme.colors.primary)
+            .opacity(tab.isModified ? 1 : 0).accessibilityLevel('no')
+        }
+      }
+      .id(`file-tab-${tab.id}`)
+      .height(44)
+      .constraintSize({ minWidth: 72 })
+      .padding({ left: 14, right: tab.id === this.currentTabId ? 2 : 14 })
+      .backgroundColor(Color.Transparent)
+      .stateEffect(true)
+      .hoverEffect(HoverEffect.Auto)
+      .onTouch((event: TouchEvent) => this.handleTouch(tab.id, event))
+      .onClick(() => {
+        if (tab.id !== this.currentTabId && this.menuTabId !== tab.id) { this.onTabClick(tab.id); }
+      })
+      .priorityGesture(LongPressGesture({ repeat: false, duration: 500 }).onAction(() => {
+        this.pressedId = '';
+        this.menuTabId = tab.id;
+      }))
+      .accessibilityText(`${tab.fileName}${tab.id === this.currentTabId ? '，已选中' : ''}${tab.isModified ? '，未保存' : ''}`)
+      .accessibilityDescription('点击切换文件，长按关闭标签')
+      .attributeModifier(new FileTabAccessibility(tab.id === this.currentTabId))
+
+      if (tab.id === this.currentTabId) {
+        Button({ type: ButtonType.Circle }) {
+          SymbolGlyph($r('sys.symbol.xmark')).fontSize(16).fontColor([this.theme.colors.textSecondary])
+        }
+        .id(`close-file-tab-${tab.id}`)
+        .width(44).height(44)
+        .backgroundColor(Color.Transparent)
+        .stateEffect(true)
+        .hoverEffect(HoverEffect.Auto)
+        .onTouch((event: TouchEvent) => this.handleTouch(tab.id, event))
+        .onClick(() => this.onTabClose(tab.id))
+        .accessibilityText(`关闭标签 ${tab.fileName}`)
+        .accessibilityDescription(tab.isModified ? '有未保存的更改，关闭前会询问是否保存' : '关闭标签，保留已保存的文件')
       }
     }
-    .id(`file-tab-${tab.id}`)
     .height(44)
-    .constraintSize({ minWidth: 72 })
-    .padding({ left: 14, right: 14 })
+    .borderRadius(22)
     .backgroundColor(tab.id === this.currentTabId ? this.theme.colors.surface : Color.Transparent)
     .scale({
       x: !this.reduceMotion && this.pressedId === tab.id ? 0.94 : 1,
       y: !this.reduceMotion && this.pressedId === tab.id ? 0.9 : 1
     })
     .animation(this.reduceMotion ? { duration: 0 } : { curve: this.spring })
-    .stateEffect(true)
-    .hoverEffect(HoverEffect.Auto)
-    .onTouch((event: TouchEvent) => this.handleTouch(tab.id, event))
-    .onClick(() => {
-      if (tab.id !== this.currentTabId && this.menuTabId !== tab.id) { this.onTabClick(tab.id); }
-    })
-    .priorityGesture(LongPressGesture({ repeat: false, duration: 500 }).onAction(() => {
-      this.pressedId = '';
-      this.menuTabId = tab.id;
-    }))
-    .accessibilityText(`${tab.fileName}${tab.id === this.currentTabId ? '，已选中' : ''}${tab.isModified ? '，未保存' : ''}`)
-    .accessibilityDescription('点击切换文件，长按关闭标签')
-    .attributeModifier(new FileTabAccessibility(tab.id === this.currentTabId))
   }
 
   build() {

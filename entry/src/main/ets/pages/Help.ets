@@ -141,7 +141,11 @@ struct Help {
       Column({ space: 8 }) {
         this.buildBullet('点击底部文件页签管理文件，长按文件可重命名或删除')
         this.buildBullet('点击代码即可编辑，实时显示语法高亮；收起键盘即可阅读')
-        this.buildBullet('长按编辑区上方的文件标签可关闭；更多菜单提供查找与设置')
+        this.buildBullet('点击当前文件标签右侧的 × 可关闭，或长按标签选择关闭；未保存时会提示确认')
+        this.buildBullet('JavaScript、TypeScript 与 Python 可离线运行；更多菜单中的运行配置提供参数、标准输入和超时')
+        this.buildBullet('更多 → 插件管理可本地导入 .origo-plugin 包；安装后可使用插件提供的命令、语言和编译功能，也可停用或卸载')
+        this.buildBullet('C 示例插件支持单文件本地编译、运行和 WebAssembly；选择构建 / 打包生成文件，再从导出编译产物保存')
+        this.buildBullet('Python 仅支持内置标准库，TypeScript 不提供 Node.js 模块；运行文件为临时文件，其他语言仍可编辑和保存')
       }
       .width('100%')
       .padding(12)

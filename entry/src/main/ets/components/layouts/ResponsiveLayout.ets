@@ -37,7 +37,6 @@ export interface EditorState {
   runStdin: string;
   runArgs: string;
   runTimeoutMs: number;
-  forceRemoteForJs: boolean;
   showWorkspaceSearchPanel: boolean;
   workspaceSearchQuery: string;
   workspaceSearchResults: WorkspaceSearchResult[];
@@ -92,13 +91,15 @@ export interface EditorCallbacks {
   onOpenSettings: () => void;
   onEditorPreferencesChange: () => void;
   onRunCode: () => void;
+  onBuildCode: () => void;
+  onOpenPlugins: () => void;
+  onOpenBuildArtifacts: () => void;
   onToggleRunConfigPanel: () => void;
   onRunLanguageChange: (language: string) => void;
   onRunPresetChange: (preset: string) => void;
   onRunStdinChange: (value: string) => void;
   onRunArgsChange: (value: string) => void;
   onRunTimeoutChange: (value: string) => void;
-  onToggleForceRemoteForJs: (isOn: boolean) => void;
   onToggleWorkspaceSearchPanel: () => void;
   onWorkspaceSearchQueryChange: (value: string) => void;
   onWorkspaceSearchPerform: () => void;
@@ -130,7 +131,6 @@ export interface EditorCallbacks {
   onCloseConsole: () => void;
   onClearConsole: () => void;
   onCopyConsole: () => void;
-  onConsoleMessage: (message: string, level: number) => void;
 
   // 移动端抽屉操作
   onToggleLeftDrawer: (show: boolean) => void;

@@ -49,6 +49,7 @@ docs/
 /docs/*
 !/docs/ARCHITECTURE.md
 !/docs/EXTENSIONS.md
+!/docs/PLUGINS.md
 harmonyos-knowledge/
 harmonyos-knowledge-bot/
 

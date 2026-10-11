@@ -1,0 +1,57 @@
+{
+  "LICENSE": {
+    "url": "https://raw.githubusercontent.com/live-codes/clang-wasm/54562a144338663c9cf8019eb7e29b9e949a3010/LICENSE",
+    "bytes": 1812,
+    "sha256": "db1d27bfe918f559ce44614adeee0d15555c928b0cced0da6918aa3b61973181"
+  },
+  "LICENSES/LGPL-2.1.txt": {
+    "url": "https://raw.githubusercontent.com/live-codes/clang-wasm/54562a144338663c9cf8019eb7e29b9e949a3010/LICENSES/LGPL-2.1.txt",
+    "bytes": 26403,
+    "sha256": "8f4ad2e1aee681bf71f36a76e4d6a383260b27c748042879322293a414bc51e5"
+  },
+  "THIRD-PARTY-NOTICES.md": {
+    "url": "https://raw.githubusercontent.com/live-codes/clang-wasm/54562a144338663c9cf8019eb7e29b9e949a3010/THIRD-PARTY-NOTICES.md",
+    "bytes": 5874,
+    "sha256": "5b751581430d322346fb7faf0e248c306cbb0b92a9f691daadaff45ad8461d46"
+  },
+  "packages/clang-wasm/LICENSE": {
+    "url": "https://raw.githubusercontent.com/live-codes/clang-wasm/54562a144338663c9cf8019eb7e29b9e949a3010/packages/clang-wasm/LICENSE",
+    "bytes": 1505,
+    "sha256": "cccf6b6fdb3dc9d59be406ad89f05b44aa54a233f75ebc302aee6f6563f2f617"
+  },
+  "packages/clang-wasm/THIRD-PARTY-NOTICES.md": {
+    "url": "https://raw.githubusercontent.com/live-codes/clang-wasm/54562a144338663c9cf8019eb7e29b9e949a3010/packages/clang-wasm/THIRD-PARTY-NOTICES.md",
+    "bytes": 6443,
+    "sha256": "3fcb0bb5521ed2a4e769794a2c27413b62f3f7a2decb11e395a7e484eadb6ae2"
+  },
+  "packages/clang-wasm/assets/bin/clang.wasm.gz": {
+    "url": "https://raw.githubusercontent.com/live-codes/clang-wasm/54562a144338663c9cf8019eb7e29b9e949a3010/packages/clang-wasm/assets/bin/clang.wasm.gz",
+    "bytes": 15721977,
+    "sha256": "b1174438d9a67b7ff11e623541b9a0572c024a9e798084b9b021dd9da2da0874"
+  },
+  "packages/clang-wasm/assets/bin/lld.wasm.gz": {
+    "url": "https://raw.githubusercontent.com/live-codes/clang-wasm/54562a144338663c9cf8019eb7e29b9e949a3010/packages/clang-wasm/assets/bin/lld.wasm.gz",
+    "bytes": 7837837,
+    "sha256": "f842a9b5df3c6d326f0260bfd313c11c2e22bc8b8ae0387deede9a4af55779cd"
+  },
+  "packages/clang-wasm/assets/bin/memfs.wasm.gz": {
+    "url": "https://raw.githubusercontent.com/live-codes/clang-wasm/54562a144338663c9cf8019eb7e29b9e949a3010/packages/clang-wasm/assets/bin/memfs.wasm.gz",
+    "bytes": 38702,
+    "sha256": "cbca9e27ceafbca840603a39fc71e4f83bfb085237c8eab84fd0401ac76806c7"
+  },
+  "packages/clang-wasm/assets/bin/sysroot.tar.gz": {
+    "url": "https://raw.githubusercontent.com/live-codes/clang-wasm/54562a144338663c9cf8019eb7e29b9e949a3010/packages/clang-wasm/assets/bin/sysroot.tar.gz",
+    "bytes": 5401380,
+    "sha256": "195e8083bace1baf86014f134a210db354cd77825988eaac7d262161cf496c4f"
+  },
+  "packages/clang-wasm/assets/runtime-manifest.v1.json": {
+    "url": "https://raw.githubusercontent.com/live-codes/clang-wasm/54562a144338663c9cf8019eb7e29b9e949a3010/packages/clang-wasm/assets/runtime-manifest.v1.json",
+    "bytes": 876,
+    "sha256": "1420808d0391ff2d8a2fdf2a9f6bbce8f728e06b1ed1651029ed80b226101444"
+  },
+  "packages/clang-wasm/dist/clang-wasm-toolchain.global.js": {
+    "url": "https://raw.githubusercontent.com/live-codes/clang-wasm/54562a144338663c9cf8019eb7e29b9e949a3010/packages/clang-wasm/dist/clang-wasm-toolchain.global.js",
+    "bytes": 297894,
+    "sha256": "dfc2459e4e99d2b3e57485c68a129b4ebb1e7e24c0f8d15a070e114a029831f5"
+  }
+}

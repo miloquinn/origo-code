@@ -191,6 +191,11 @@ export struct SettingsContent {
       NATIVE_MINI_TITLE_HEIGHT + this.getUIContext().px2vp(this.topRectHeight) : 0))
     .contentEndOffset(16 + this.bottomInset + this.getUIContext().px2vp(this.bottomRectHeight))
     .backgroundColor(this.currentTheme.colors.background)
+    .onAppear(() => {
+      // Navigation binds the scroller before the leading inset is laid out.
+      // Align after the first layout so the theme picker starts below the title.
+      setTimeout(() => { this.scroller.scrollEdge(Edge.Top); }, 50);
+    })
   }
 
   @Builder
@@ -350,6 +355,7 @@ export struct SettingsContent {
         .padding({ left: 4, bottom: 8 })
 
       Column() {
+        this.navigationItem('插件管理', 'pages/Plugins')
         this.navigationItem($r('app.string.recent_projects_title'), 'pages/RecentProjects')
         this.navigationItem($r('app.string.templates_title'), 'pages/Templates')
         this.navigationItem($r('app.string.help_title'), 'pages/Help')

@@ -1,9 +1,14 @@
 import { DocumentStore } from '../core/document/DocumentStore';
 import { DocumentSnapshot } from '../core/document/TextDocument';
 import { ExtensionHost } from '../core/extensions/ExtensionHost';
-import { ExtensionWorkspace } from '../core/extensions/ExtensionApi';
+import { ExtensionWorkspace, ExtensionContext } from '../core/extensions/ExtensionApi';
 import { CommandDescriptor } from '../core/extensions/CommandRegistry';
 import { TextToolsExtension } from '../extensions/TextToolsExtension';
+import { ImportedExtension } from '../core/plugins/ImportedExtension';
+import { InstalledPlugin, PluginInvocation, PluginRunResult, PluginRunner } from '../core/plugins/PluginProtocol';
+import { PluginStore } from '../services/PluginStore';
+import { PluginArtifactsService } from '../services/PluginArtifactsService';
+import { LOCAL_RUNTIME_ORIGIN } from '../services/LocalRuntimeAssets';
 import { BusinessError } from '@kit.BasicServicesKit';
 /**
  * xxCode 主编辑器页面
@@ -20,7 +25,7 @@ import { ThemeService, Theme } from '../services/ThemeService';
 import { BreakpointService, Breakpoint } from '../services/BreakpointService';
 import { CodeFormatterService } from '../services/CodeFormatterService';
 import { FileManagerService, FileItem } from '../services/FileManagerService';
-import { CodeExecutionService } from '../services/CodeExecutionService';
+import { CodeExecutionService } from '../services/LocalCodeExecutionService';
 import { SearchService, SearchOptions, SearchResult } from '../services/SearchService';
 import { LanguageRegistryService } from '../services/LanguageRegistryService';
 import { FileTab } from '../models/FileTabModel';
@@ -91,7 +96,6 @@ struct CodeEditor {
   @State runStdin: string = '';
   @State runArgs: string = '';
   @State runTimeoutMs: number = 15000;
-  @State forceRemoteForJs: boolean = false;
   @State showWorkspaceSearchPanel: boolean = false;
   @State workspaceSearchQuery: string = '';
   @State workspaceSearchResults: WorkspaceSearchResult[] = [];
@@ -216,6 +220,10 @@ struct CodeEditor {
   private removeThemeListener?: () => void;
   private removeBreakpointListener?: () => void;
   private extensionHost?: ExtensionHost;
+  private pluginStore: PluginStore = PluginStore.getInstance();
+  private pluginArtifacts: PluginArtifactsService = PluginArtifactsService.getInstance();
+  private importedExtensionIds: string[] = [];
+  private removePluginListener?: () => void;
   @State extensionCommands: CommandDescriptor[] = [];
 
   async aboutToAppear() {
@@ -223,12 +231,20 @@ struct CodeEditor {
     
     // 初始化文件管理器（异步）
     if (this.context) {
+      try {
+        this.pluginStore.init(this.context);
+        this.pluginArtifacts.init(this.context);
+      } catch (error) { this.showToast('读取插件失败：' + String(error)); }
       await this.fileManager.init(this.context);
       this.loadInternalFiles();
       this.workspacePath = this.fileManager.getWorkspacePath();
     }
     this.runLanguageOptions = ['auto', ...this.codeExecutionService.getSupportedLanguages()];
     this.loadRunConfigPreferences();
+    this.initializeExtensions();
+    this.refreshPluginContributions();
+    this.removePluginListener?.();
+    this.removePluginListener = this.pluginStore.subscribe(() => this.refreshPluginContributions());
 
     this.handlePendingOpenFile();
     this.handlePendingTemplate();
@@ -330,6 +346,9 @@ struct CodeEditor {
   }
 
   aboutToDisappear() {
+    this.removePluginListener?.();
+    this.removePluginListener = undefined;
+    this.importedExtensionIds = [];
     this.extensionHost?.dispose();
     this.extensionHost = undefined;
     this.saveRunConfigPreferences();
@@ -342,6 +361,7 @@ struct CodeEditor {
   
   onPageShow() {
     this.initializeExtensions();
+    this.refreshPluginContributions();
     // 从设置页面返回时重新加载字体大小
     this.loadFontSize();
     // 处理待打开的文件和模板
@@ -797,6 +817,101 @@ struct CodeEditor {
     this.extensionCommands = this.extensionHost.commands.list();
   }
 
+  private refreshPluginContributions(): void {
+    const host = this.extensionHost;
+    if (!host) { return; }
+    this.importedExtensionIds.forEach((id: string) => host.deactivate(id));
+    this.importedExtensionIds = [];
+    this.pluginStore.list().filter((plugin: InstalledPlugin) => plugin.enabled).forEach((plugin: InstalledPlugin) => {
+      try {
+        host.activate(new ImportedExtension(plugin.manifest, (id: string, context: ExtensionContext): Promise<void> =>
+          this.executePlugin(plugin, id, 'command', undefined, context)));
+        this.importedExtensionIds.push(plugin.manifest.id);
+      } catch (error) { this.showToast('插件激活失败：' + plugin.manifest.name + ' ' + String(error)); }
+    });
+    this.extensionCommands = host.commands.list();
+    this.runLanguageOptions = ['auto', ...this.codeExecutionService.getSupportedLanguages(),
+      ...this.pluginStore.runnerLanguages().filter((id: string) => !this.codeExecutionService.isLanguageSupported(id))];
+    if (!this.runLanguageOptions.includes(this.runLanguage)) { this.runLanguage = 'auto'; }
+    this.tabs.forEach((tab: FileTab) => { tab.language = this.getLanguageFromFileName(tab.fileName); });
+    const active = this.tabs.find((tab: FileTab) => tab.id === this.currentTabId);
+    if (active) {
+      this.language = active.language;
+      DocumentStore.getInstance().open(active.id, active.language, this.content);
+      this.tabs = [...this.tabs];
+    }
+  }
+
+  private async executePlugin(plugin: InstalledPlugin, handler: string, action: string,
+    runner?: PluginRunner, context?: ExtensionContext): Promise<void> {
+    if (this.isExecutingCode) { throw new Error('已有代码正在运行'); }
+    const canRead = plugin.manifest.capabilities.includes('documents.read');
+    const document = canRead ? (context ? context.getActiveDocument() :
+      DocumentStore.getInstance().open(this.currentTabId, this.language, this.content).document.snapshot()) : undefined;
+    const timeout = runner && this.runPreset === 'standard' ? runner.timeoutMs : this.runTimeoutMs;
+    this.isExecutingCode = true;
+    this.showConsole = true;
+    this.lastRunLanguage = runner ? this.getExecutionLanguage() : 'plugin';
+    this.lastRunMode = 'local';
+    this.lastRunDurationMs = 0;
+    this.lastRunExitCode = 0;
+    this.consoleLogs = ['[System] ' + plugin.manifest.name + ' · ' + (action === 'build' ? '编译 / 打包' : action === 'run' ? '运行' : '命令'),
+      '[System] Runtime mode: Local', '[System] Timeout: ' + timeout + 'ms'];
+    let leased = false;
+    const start = Date.now();
+    try {
+      const prefix = this.pluginStore.beginResources(plugin);
+      leased = true;
+      const invocation: PluginInvocation = {
+        assetBase: LOCAL_RUNTIME_ORIGIN + prefix,
+        main: plugin.manifest.main, action, handler, capabilities: plugin.manifest.capabilities,
+        files: plugin.manifest.files.map((file) => file.path), document
+      };
+      const result = await this.codeExecutionService.executeCode(this.webController, document?.text ?? '',
+        this.lastRunLanguage, canRead ? this.fileName : 'plugin',
+        runner ? this.runStdin : '', runner ? this.parseRunArgs() : [], timeout,
+        (lines: string[]) => { this.consoleLogs = [...this.consoleLogs, ...lines]; }, invocation);
+      this.lastRunDurationMs = result.duration;
+      this.lastRunExitCode = result.exitCode;
+      if (result.exitCode === 0 && result.pluginResult) {
+        this.applyPluginResult(plugin, result.pluginResult, context);
+      }
+      this.consoleLogs = [...this.consoleLogs,
+        '[System] Execution completed in ' + result.duration + 'ms (Exit Code: ' + result.exitCode + ')'];
+      if (action === 'command' && result.exitCode !== 0) {
+        throw new Error('插件命令执行失败（退出码：' + result.exitCode + '）');
+      }
+      this.appendRunHistory(result.exitCode === 0, result.duration);
+    } catch (error) {
+      this.lastRunDurationMs = Date.now() - start;
+      this.lastRunExitCode = 1;
+      this.consoleLogs = [...this.consoleLogs, '[Error] ' + String(error)];
+      this.appendRunHistory(false, this.lastRunDurationMs);
+      throw error as Error;
+    } finally {
+      if (leased) { this.pluginStore.endResources(); }
+      this.isExecutingCode = false;
+    }
+  }
+
+  private applyPluginResult(plugin: InstalledPlugin, result: PluginRunResult, context?: ExtensionContext): void {
+    if (!result || !Array.isArray(result.artifacts)) { throw new Error('插件返回了无效结果'); }
+    if (result.edit && result.artifacts.length) { throw new Error('一次插件调用不能同时修改文档与生成产物'); }
+    if (result.edit) {
+      const edit = result.edit;
+      if (!plugin.manifest.capabilities.includes('documents.write') || !context ||
+        typeof edit.uri !== 'string' || !Number.isInteger(edit.expectedVersion) ||
+        !Number.isInteger(edit.start) || !Number.isInteger(edit.end) ||
+        typeof edit.text !== 'string' || edit.text.length > 1048576) { throw new Error('插件文档编辑无效或未授权'); }
+      context.applyEdit(edit.uri, edit.expectedVersion, { start: edit.start, end: edit.end, text: edit.text });
+    }
+    const artifacts = this.pluginArtifacts.accept(plugin.manifest, result.artifacts);
+    if (artifacts.length) {
+      this.consoleLogs = [...this.consoleLogs, '[System] 已生成 ' + artifacts.map((artifact) => artifact.name).join('、') +
+        '，可从“更多 → 导出编译产物”保存。'];
+    }
+  }
+
   private async executeExtensionCommand(id: string): Promise<void> {
     this.initializeExtensions();
     const host = this.extensionHost;
@@ -837,7 +952,6 @@ struct CodeEditor {
       runStdin: this.runStdin,
       runArgs: this.runArgs,
       runTimeoutMs: this.runTimeoutMs,
-      forceRemoteForJs: this.forceRemoteForJs,
       showWorkspaceSearchPanel: this.showWorkspaceSearchPanel,
       workspaceSearchQuery: this.workspaceSearchQuery,
       workspaceSearchResults: this.workspaceSearchResults,
@@ -915,6 +1029,9 @@ struct CodeEditor {
       onRunCode: (): void => {
         this.runCode();
       },
+      onBuildCode: (): void => { this.runCode('build'); },
+      onOpenPlugins: (): void => { router.pushUrl({ url: 'pages/Plugins' }); },
+      onOpenBuildArtifacts: (): void => { router.pushUrl({ url: 'pages/BuildArtifacts' }); },
       onToggleRunConfigPanel: (): void => {
         this.showRunConfigPanel = !this.showRunConfigPanel;
       },
@@ -943,10 +1060,6 @@ struct CodeEditor {
         if (timeout === this.runTimeoutMs) { return; }
         this.runTimeoutMs = timeout;
         this.runPreset = 'custom';
-        this.saveRunConfigPreferences();
-      },
-      onToggleForceRemoteForJs: (isOn: boolean): void => {
-        this.forceRemoteForJs = isOn;
         this.saveRunConfigPreferences();
       },
       onToggleWorkspaceSearchPanel: (): void => {
@@ -1051,10 +1164,6 @@ struct CodeEditor {
       // 菜单操作
       onMenuAction: (action: string): void => {
         this.handleMenuAction(action);
-      },
-      onConsoleMessage: (message: string, level: number): void => {
-        const prefix = level === 4 ? '[Error] ' : (level === 3 ? '[Warn] ' : '[Log] ');
-        this.consoleLogs.push(prefix + message);
       }
     };
   }
@@ -1157,7 +1266,6 @@ struct CodeEditor {
       this.runArgs = store.getSync('runArgs', '') as string;
       const timeout = Number(store.getSync('runTimeoutMs', 15000) as number);
       this.runTimeoutMs = Number.isFinite(timeout) ? Math.max(1000, Math.min(60000, timeout)) : 15000;
-      this.forceRemoteForJs = store.getSync('forceRemoteForJs', false) as boolean;
 
       const historyRaw = store.getSync('runHistory', '') as string;
       if (historyRaw) {
@@ -1182,7 +1290,6 @@ struct CodeEditor {
       store.putSync('runStdin', this.runStdin);
       store.putSync('runArgs', this.runArgs);
       store.putSync('runTimeoutMs', this.runTimeoutMs);
-      store.putSync('forceRemoteForJs', this.forceRemoteForJs);
       store.putSync('runHistory', JSON.stringify(this.runHistory.slice(0, 10)));
       store.flush();
     } catch (e) {
@@ -1472,118 +1579,58 @@ struct CodeEditor {
   /**
    * 运行代码
    */
-  private async runCode() {
+  private async runCode(operation: string = 'run') {
+    if (this.isExecutingCode) { return; }
     const executionLanguage = this.getExecutionLanguage();
-    const useLocalJsRuntime = this.shouldUseLocalJsRuntime(executionLanguage);
-    const args = this.parseRunArgs();
-    const runStart = Date.now();
-    this.saveRunConfigPreferences();
-
-    this.lastRunLanguage = executionLanguage;
-    this.lastRunMode = useLocalJsRuntime ? 'local-js' : 'remote';
-    this.lastRunDurationMs = 0;
-    this.lastRunExitCode = 0;
-
-    // 1. 显示控制台
-    this.getUIContext().animateTo({ duration: 300, curve: Curve.EaseInOut }, () => {
-      this.showConsole = true;
-    });
-    this.consoleLogs = []; // 清空日志
-    this.consoleLogs.push(`[System] Starting ${executionLanguage} execution...`);
-    this.consoleLogs.push(`[System] Runtime mode: ${useLocalJsRuntime ? 'Local JS Engine' : 'Remote Piston API'}`);
-    this.consoleLogs.push(`[System] Preset: ${this.runPreset}`);
-    this.consoleLogs.push(`[System] Timeout: ${this.runTimeoutMs}ms`);
-    if (args.length > 0) {
-      this.consoleLogs.push(`[System] Args: ${args.join(' ')}`);
-    }
-    if (this.runStdin.trim().length > 0) {
-      this.consoleLogs.push(`[System] stdin: ${this.runStdin.trim()}`);
-    }
-
-    // 2. JavaScript 使用本地执行（可切换远程）
-    if (useLocalJsRuntime) {
-      this.consoleLogs.push('[System] Using local JavaScript engine...');
-      await this.executeLocalJavaScript(runStart);
+    const selected = this.pluginStore.findRunner(executionLanguage, operation);
+    if (selected) {
+      this.saveRunConfigPreferences();
+      try { await this.executePlugin(selected.plugin, selected.runner.id, operation, selected.runner); }
+      catch (_) {}
       return;
     }
-
-    // 3. 其他语言使用远程 API 执行
-    if (this.codeExecutionService.isLanguageSupported(executionLanguage)) {
-      this.isExecutingCode = true;
-      this.layoutRefreshCounter++; // 刷新 UI 显示加载状态
-
-      this.consoleLogs.push(`[System] Connecting to remote execution service for ${executionLanguage}...`);
-
-      try {
-        const start = Date.now();
-        const result = await this.codeExecutionService.executeCode(
-          this.content,
-          executionLanguage,
-          this.runTimeoutMs,
-          {
-            stdin: this.runStdin,
-            args: args,
-            compileTimeoutMs: this.runTimeoutMs,
-            runTimeoutMs: this.runTimeoutMs
-          }
-        );
-
-        this.isExecutingCode = false;
-        this.layoutRefreshCounter++;
-        this.lastRunDurationMs = Math.max(result.duration, Date.now() - start);
-        this.lastRunExitCode = result.exitCode;
-
-        // 显示执行结果
-        this.consoleLogs.push('');
-        this.consoleLogs.push(`--- Execution Result (Exit Code: ${result.exitCode}) ---`);
-
-        if (result.stdout) {
-          this.consoleLogs.push('[Output]');
-          result.stdout.split('\n').forEach(line => {
-            this.consoleLogs.push(line);
-          });
-        }
-
-        if (result.stderr) {
-          this.consoleLogs.push('[Error]');
-          result.stderr.split('\n').forEach(line => {
-            this.consoleLogs.push(line);
-          });
-        }
-
-        this.consoleLogs.push('');
-        this.consoleLogs.push(`[System] Execution completed in ${this.lastRunDurationMs}ms`);
-        this.appendRunHistory(result.exitCode === 0, this.lastRunDurationMs);
-
-      } catch (error) {
-        this.isExecutingCode = false;
-        this.layoutRefreshCounter++;
-        this.lastRunDurationMs = Date.now() - runStart;
-        this.lastRunExitCode = 1;
-        const errMsg = error instanceof Error ? error.message : String(error);
-        this.consoleLogs.push(`[System] Execution failed: ${errMsg}`);
-        this.appendRunHistory(false, this.lastRunDurationMs);
-      }
-
-    } else {
-      // 不支持的语言
+    if (operation === 'build') {
+      this.showConsole = true;
+      this.consoleLogs = ['[Error] 请先安装支持 ' + executionLanguage + ' 编译 / 打包的插件。'];
+      return;
+    }
+    const runStart = Date.now();
+    this.saveRunConfigPreferences();
+    this.lastRunLanguage = executionLanguage;
+    this.lastRunMode = 'local';
+    this.lastRunDurationMs = 0;
+    this.lastRunExitCode = 0;
+    this.showConsole = true;
+    this.consoleLogs = [`[System] Starting ${executionLanguage} execution...`, '[System] Runtime mode: Local',
+      `[System] Timeout: ${this.runTimeoutMs}ms`];
+    if (!this.codeExecutionService.isLanguageSupported(executionLanguage)) {
+      this.lastRunExitCode = 1;
+      this.consoleLogs = [...this.consoleLogs, `[Error] ${executionLanguage} 尚未接入本地运行器。`,
+        '[System] 内置 JavaScript、TypeScript 和 Python。其他语言可安装运行插件，或继续编辑和保存。'];
+      return;
+    }
+    this.isExecutingCode = true;
+    try {
+      const result = await this.codeExecutionService.executeCode(this.webController, this.content,
+        executionLanguage, this.fileName, this.runStdin, this.parseRunArgs(), this.runTimeoutMs,
+        (lines: string[]) => { this.consoleLogs = [...this.consoleLogs, ...lines]; });
+      this.lastRunDurationMs = result.duration;
+      this.lastRunExitCode = result.exitCode;
+      this.consoleLogs = [...this.consoleLogs,
+        `[System] Execution completed in ${result.duration}ms (Exit Code: ${result.exitCode})`];
+      this.appendRunHistory(result.exitCode === 0, result.duration);
+    } catch (error) {
       this.lastRunDurationMs = Date.now() - runStart;
       this.lastRunExitCode = 1;
-      this.consoleLogs.push(`[System] Error: Language '${executionLanguage}' is not supported.`);
-      this.consoleLogs.push(`[System] Supported languages: ${this.codeExecutionService.getSupportedLanguages().join(', ')}`);
-      if (executionLanguage === 'html') {
-        this.consoleLogs.push('[System] Tip: For HTML, please use "Preview" mode to view rendered output.');
-      }
+      this.consoleLogs = [...this.consoleLogs, `[Error] ${error instanceof Error ? error.message : String(error)}`];
       this.appendRunHistory(false, this.lastRunDurationMs);
+    } finally {
+      this.isExecutingCode = false;
     }
   }
 
   private getExecutionLanguage(): string {
     return this.runLanguage === 'auto' ? this.language : this.runLanguage;
-  }
-
-  private shouldUseLocalJsRuntime(language: string): boolean {
-    return language === 'javascript' && !this.forceRemoteForJs;
   }
 
   private parseRunArgs(): string[] {
@@ -1596,48 +1643,6 @@ struct CodeEditor {
       return [];
     }
     return matches.map((token: string) => token.replace(/^"(.*)"$/, '$1'));
-  }
-
-  /**
-   * 本地执行 JavaScript 代码
-   */
-  private async executeLocalJavaScript(startTime: number): Promise<void> {
-    this.isExecutingCode = true;
-    const args = this.parseRunArgs();
-    // 准备沙箱代码
-    const sandboxScript = `
-      (function() {
-        try {
-          globalThis.__xxcode = {
-            stdin: ${JSON.stringify(this.runStdin)},
-            args: ${JSON.stringify(args)}
-          };
-          ${this.content}
-          return true;
-        } catch (e) {
-          console.error('[Runtime Error] ' + e.toString());
-          console.error(e.stack || '');
-          return false;
-        }
-      })();
-    `;
-
-    // 执行
-    try {
-      const result = await this.webController.runJavaScript(sandboxScript);
-      const succeeded = result === 'true';
-      this.lastRunExitCode = succeeded ? 0 : 1;
-      this.lastRunDurationMs = Date.now() - startTime;
-      this.consoleLogs.push(`[System] Execution completed in ${this.lastRunDurationMs}ms`);
-      this.appendRunHistory(succeeded, this.lastRunDurationMs);
-    } catch (e) {
-      this.lastRunExitCode = 1;
-      this.lastRunDurationMs = Date.now() - startTime;
-      this.consoleLogs.push('[System] Execution failed: ' + JSON.stringify(e));
-      this.appendRunHistory(false, this.lastRunDurationMs);
-    } finally {
-      this.isExecutingCode = false;
-    }
   }
 
   /**
@@ -1784,33 +1789,37 @@ struct CodeEditor {
    * 关闭标签
    */
   private closeTab(tabId: string) {
+    this.saveCurrentTabState();
     const tabIndex = this.tabs.findIndex(t => t.id === tabId);
     if (tabIndex === -1) return;
     
     const tab = this.tabs[tabIndex];
     
     if (tab.isModified) {
-      this.showConfirmDialog('提示', '文件未保存，是否保存？', (index: number) => {
+      this.showConfirmDialog('关闭标签', `“${tab.fileName}”有未保存的更改，是否保存后关闭？`, (index: number) => {
         if (index === 0) {
           // 不保存，直接关闭
-          this.removeTab(tabId, tabIndex);
+          this.removeTab(tabId);
         } else if (index === 1) {
           // 保存后关闭
-          this.saveTabFile(tab).then(() => {
-            this.removeTab(tabId, tabIndex);
+          this.saveTabFile(tab).then((saved: boolean) => {
+            if (saved) { this.removeTab(tabId); }
           });
         }
       });
     } else {
-      this.removeTab(tabId, tabIndex);
+      this.removeTab(tabId);
     }
   }
 
   /**
    * 移除标签
    */
-  private removeTab(tabId: string, tabIndex: number) {
-    this.tabs.splice(tabIndex, 1);
+  private removeTab(tabId: string) {
+    // A picker can outlive other tab changes; resolve the index when closing.
+    const tabIndex = this.tabs.findIndex(t => t.id === tabId);
+    if (tabIndex === -1) { return; }
+    this.tabs = this.tabs.filter(t => t.id !== tabId);
     DocumentStore.getInstance().close(tabId);
     
     // 如果关闭的是当前标签，切换到其他标签
@@ -1828,19 +1837,55 @@ struct CodeEditor {
   /**
    * 保存标签文件
    */
-  private async saveTabFile(tab: FileTab): Promise<void> {
-    if (tab.filePath && tab.filePath.startsWith(this.fileManager.getCodesDir())) {
-      // 内部文件，直接保存
-      try {
-        this.fileManager.writeFile(tab.filePath, tab.content);
-        tab.isModified = false;
-        this.showToast('保存成功');
-      } catch (e) {
-        this.showToast('保存失败');
+  private async saveTabFile(tab: FileTab): Promise<boolean> {
+    const content = tab.content;
+    let savePath = tab.filePath;
+    try {
+      if (!savePath || !savePath.startsWith(this.fileManager.getCodesDir())) {
+        if (!this.context) {
+          this.showToast('无法获取应用上下文');
+          return false;
+        }
+        // Save the requested tab, including when closed from another tab's menu.
+        const extension = tab.fileName.includes('.') ? tab.fileName.split('.').pop() || 'txt' : 'txt';
+        const saveOptions: SaveDialogOptions = {
+          newFileNames: [tab.fileName],
+          fileSuffixChoices: [`.${extension}`]
+        };
+        const result = await new picker.DocumentViewPicker(this.context).save(saveOptions);
+        if (!result || result.length === 0) { return false; }
+        savePath = result[0];
       }
-    } else {
-      // 外部文件或新文件，使用系统选择器
-      await this.saveFileAs();
+
+      if (savePath.startsWith(this.fileManager.getCodesDir())) {
+        this.fileManager.writeFile(savePath, content);
+      } else {
+        const buffer = util.TextEncoder.create().encodeInto(content);
+        const file = fileIo.openSync(savePath, fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC);
+        try {
+          fileIo.writeSync(file.fd, buffer.buffer);
+        } finally {
+          fileIo.closeSync(file);
+        }
+      }
+      tab.filePath = savePath;
+      tab.fileName = this.extractFileName(savePath);
+      tab.language = FileTab.getLanguageFromPath(tab.fileName);
+      // Keep any edits made while the system picker was open.
+      tab.isModified = tab.content !== content;
+      if (this.currentTabId === tab.id) {
+        this.filePath = tab.filePath;
+        this.fileName = tab.fileName;
+        this.language = tab.language;
+        this.isModified = tab.isModified;
+      }
+      this.tabs = [...this.tabs];
+      this.loadInternalFiles();
+      this.showToast('保存成功');
+      return !tab.isModified;
+    } catch (e) {
+      this.showToast('保存失败，标签已保留');
+      return false;
     }
   }
 

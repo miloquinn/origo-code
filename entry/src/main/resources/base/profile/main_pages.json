@@ -9,6 +9,8 @@
     "pages/Templates",
     "pages/Help",
     "pages/Learning",
-    "pages/Changelog"
+    "pages/Changelog",
+    "pages/Plugins",
+    "pages/BuildArtifacts"
   ]
 }

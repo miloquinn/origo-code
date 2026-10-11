@@ -1,6 +1,6 @@
 # Origo 扩展 API v1
 
-这是项目自己的 HarmonyOS 扩展接口。当前宿主运行随 HAP 编译的可信 ArkTS 扩展；没有插件安装页面、动态脚本加载或 VS Code 插件兼容层。声明能力约束的是宿主 API 调用，不是进程安全隔离：编译进应用的代码仍处在同一进程中。
+这是项目内部的 HarmonyOS 原生扩展接口，用于随 HAP 编译的可信 ArkTS 扩展。第三方可以通过 [可安装插件 API v1](PLUGINS.md) 制作和导入 JS/WASM 插件；安装包由 ImportedExtension 适配到这个宿主，脚本在独立 Web Worker 中运行。原生 ArkTS 扩展处于应用进程内，能力声明约束宿主接口调用，不提供进程隔离。
 
 ## Manifest
 
@@ -52,13 +52,13 @@ export class ExampleExtension implements NativeExtension {
 
 语言提供器必须返回原文本的完整 token 分段：`start/end` 为行内 UTF-16 范围，`value` 与范围对应，token 顺序不能交错。多行状态由提供器定义，以字符串存储。宿主内置样式角色为 `text`、`keyword`、`string`、`comment`、`number`、`function`、`operator`、`type`。编辑器按文档版本缓存分析结果，收起键盘后继续显示同一份高亮。
 
-## 动态包协议的后续范围
+## 外部插件与后续范围
 
-这轮没有实现以下能力，不能对外宣称“可以安装任意插件”：
+外部包已经提供本地导入、权限预览、启停、同 ID 替换、卸载、独立 Worker、超时终止、版本化文档编辑及编译产物导出。外部作者使用可序列化的 [插件 SDK](../sdk/plugin-v1.d.ts)，不能持有原生页面、控制器或系统上下文。尚未实现：
 
-- 外部扩展包导入、启停 UI、升级和兼容性协商。
-- 隔离脚本运行时、跨运行时消息、取消与超时处理。
+- 在线插件目录、下载和自动更新。
+- VS Code VSIX、Node.js、原生动态库兼容。
 - 补全、诊断、格式化、预览、侧栏视图、配置、快捷键和工作区事件。
 - 后台文档编辑与统一撤销事务。
 
-后续消息协议应沿用 manifest 的 API 主版本、命名空间、能力声明和文档版本。传输只使用可序列化数据，不跨边界传递 RichEditorController、页面实例或系统上下文。安装包格式和脚本运行时须先验证 HarmonyOS 的打包与线程模型，再发布可承诺兼容的协议版本。
+外部 API 的主版本由 apiVersion 校验，格式由 formatVersion 校验；不兼容包拒绝导入。原生自定义词法提供器暂不开放为跨 Worker 回调，外部语言使用声明式高亮。

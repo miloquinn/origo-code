@@ -15,6 +15,7 @@ import { FileItem } from '../../services/FileManagerService';
 import { FileTab } from '../../models/FileTabModel';
 import { WorkspaceSearchResult } from '../../models/WorkspaceSearchModel';
 import { webview } from '@kit.ArkWeb';
+import { LOCAL_RUNTIME_ORIGIN, LocalRuntimeAssets } from '../../services/LocalRuntimeAssets';
 
 @Component
 export struct NativeWorkspace {
@@ -218,6 +219,7 @@ export struct NativeWorkspace {
     Column({ space: 8 }) {
       Search({ value: this.state.searchText, placeholder: '在当前文件中查找' })
         .height(40).fontColor(this.state.currentTheme.colors.text)
+        .placeholderColor(this.state.currentTheme.colors.textSecondary)
         .backgroundColor(this.state.currentTheme.colors.background)
         .onChange((value: string) => this.callbacks.onSearchChange(value))
         .onSubmit(() => this.callbacks.onPerformSearch())
@@ -312,7 +314,8 @@ export struct NativeWorkspace {
       Text(this.state.workspacePath || '应用内文件').fontSize(12)
         .fontColor(this.state.currentTheme.colors.textSecondary).maxLines(2).width('100%')
       Search({ value: this.fileQuery, placeholder: '搜索文件名' }).height(40)
-        .fontColor(this.state.currentTheme.colors.text).backgroundColor(this.state.currentTheme.colors.surface)
+        .fontColor(this.state.currentTheme.colors.text).placeholderColor(this.state.currentTheme.colors.textSecondary)
+        .backgroundColor(this.state.currentTheme.colors.surface)
         .onChange((value: string) => { this.fileQuery = value; })
       if (this.filteredFiles().length === 0) {
         Column({ space: 12 }) {
@@ -330,10 +333,10 @@ export struct NativeWorkspace {
                 Text(file.isDirectory ? '目录' : (file.name.split('.').pop() || '文件').toUpperCase())
                   .fontSize(10).fontColor(this.state.currentTheme.colors.primary).width(38).maxLines(1)
                 Column({ space: 4 }) {
-                  Text(file.name).fontSize(15).fontColor(this.state.currentTheme.colors.text).maxLines(1)
+                  Text(file.name).fontSize(15).fontColor(this.state.currentTheme.colors.text).maxLines(1).width('100%')
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
                   Text(file.path).fontSize(11).fontColor(this.state.currentTheme.colors.textSecondary)
-                    .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                    .maxLines(1).width('100%').textOverflow({ overflow: TextOverflow.Ellipsis })
                 }.layoutWeight(1).alignItems(HorizontalAlign.Start)
               }.width('100%').padding(12).borderRadius(12)
               .backgroundColor(file.path === this.state.filePath ? this.state.currentTheme.colors.surface : Color.Transparent)
@@ -535,13 +538,12 @@ export struct NativeWorkspace {
       RunConfigPanel({
         theme: this.state.currentTheme, runLanguage: this.state.runLanguage, runPreset: this.state.runPreset,
         runLanguageOptions: this.state.runLanguageOptions, runArgs: this.state.runArgs,
-        runStdin: this.state.runStdin, runTimeoutMs: this.state.runTimeoutMs, forceRemoteForJs: this.state.forceRemoteForJs,
+        runStdin: this.state.runStdin, runTimeoutMs: this.state.runTimeoutMs,
         onLanguageChange: (value: string) => this.callbacks.onRunLanguageChange(value),
         onPresetChange: (value: string) => this.callbacks.onRunPresetChange(value),
         onArgsChange: (value: string) => this.callbacks.onRunArgsChange(value),
         onStdinChange: (value: string) => this.callbacks.onRunStdinChange(value),
-        onTimeoutChange: (value: string) => this.callbacks.onRunTimeoutChange(value),
-        onToggleForceRemoteForJs: (value: boolean) => this.callbacks.onToggleForceRemoteForJs(value)
+        onTimeoutChange: (value: string) => this.callbacks.onRunTimeoutChange(value)
       })
     }.width('100%').padding(16)
   }
@@ -555,15 +557,14 @@ export struct NativeWorkspace {
           menus: this.headerMenuItems(), legacyActions: () => { this.legacyActions(); },
           scrollControllers: () => this.pageScrollers(),
           content: () => { this.workspace(); } })
-        // This offscreen Web is the existing local JavaScript runner, not the editor UI.
-        Web({ src: 'about:blank', controller: this.webController })
+        // A local origin serves only packaged runtimes; user code runs in a worker.
+        Web({ src: `${LOCAL_RUNTIME_ORIGIN}index.html`, controller: this.webController })
           .javaScriptAccess(true)
+          .domStorageAccess(false)
+          .fileAccess(false)
+          .onInterceptRequest((event) => LocalRuntimeAssets.respond(event.request.getRequestUrl()))
           .width(1).height(1).opacity(0).hitTestBehavior(HitTestMode.None)
-          .onConsole((event) => {
-            if (!event) { return false; }
-            this.callbacks.onConsoleMessage(event.message.getMessage(), event.message.getMessageLevel());
-            return true;
-          })
+          .onConsole(() => true)
       }
       .width('100%').height('100%')
       .backgroundColor(this.pageBackground())

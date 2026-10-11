@@ -1,0 +1,10 @@
+{
+  "formatVersion": 1, "apiVersion": 1, "runtime": "worker-js",
+  "id": "community.hello", "name": "插件示例", "publisher": "Origo 示例", "version": "1.0.0",
+  "description": "通过独立插件命令，在当前文档后添加一行标记。",
+  "main": "main.js", "capabilities": ["commands", "documents.read", "documents.write"],
+  "contributes": {
+    "commands": [{"id": "community.hello.append", "title": "插入插件标记"}],
+    "languages": [], "runners": []
+  }
+}
