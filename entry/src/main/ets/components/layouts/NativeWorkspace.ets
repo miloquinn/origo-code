@@ -127,9 +127,10 @@ export struct NativeWorkspace {
     return [
       { content: { icon: $r('sys.symbol.save'), label: '保存', componentId: 'workspace-save',
         action: () => this.callbacks.onSaveFile() } },
-      { content: { icon: $r('sys.symbol.play_fill'), label: this.state.isExecutingCode ? '正在运行' : '运行',
-        componentId: 'workspace-run', isEnabled: !this.state.isExecutingCode,
-        action: () => this.callbacks.onRunCode() } },
+      { content: { icon: this.state.isExecutingCode ? $r('sys.symbol.xmark') : $r('sys.symbol.play_fill'),
+        label: this.state.isExecutingCode ? '停止运行' : '运行',
+        componentId: this.state.isExecutingCode ? 'workspace-stop' : 'workspace-run',
+        action: () => this.state.isExecutingCode ? this.callbacks.onStopCode() : this.callbacks.onRunCode() } },
       { content: { icon: $r('sys.symbol.more'), label: '更多', componentId: 'workspace-more',
         action: () => this.openActionsMenu() } }
     ];
@@ -382,6 +383,8 @@ export struct NativeWorkspace {
         Row({ space: 8 }) {
           LoadingProgress().width(20).height(20)
           Text('正在运行…').fontSize(13).fontColor(this.state.currentTheme.colors.textSecondary)
+          Blank()
+          Button('停止').id('console-stop').fontSize(12).height(32).onClick(() => this.callbacks.onStopCode())
         }.width('100%')
       } else if (this.state.lastRunLanguage) {
         Text(`${this.state.lastRunLanguage} · ${this.state.lastRunMode} · ${this.state.lastRunDurationMs} ms · 退出码 ${this.state.lastRunExitCode}`)

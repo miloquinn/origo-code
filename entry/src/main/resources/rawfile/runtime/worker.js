@@ -94,6 +94,103 @@ finally:
 __origo_exit
 `);
 }
+async function runLua(request) {
+  output('[System] 正在启动内置 Lua 5.4…');
+  self.console = { log: (...values) => output(values.map(format).join(' ')),
+    info: (...values) => output(values.map(format).join(' ')),
+    debug: (...values) => output(values.map(format).join(' ')),
+    warn: (...values) => output('[Warn] ' + values.map(format).join(' ')),
+    error: (...values) => output('[Error] ' + values.map(format).join(' ')) };
+  WebAssembly.instantiateStreaming = async (source, imports) => {
+    const response = await source;
+    if (!response.ok) throw new Error('内置 Lua 运行环境读取失败。');
+    return WebAssembly.instantiate(await response.arrayBuffer(), imports);
+  };
+  importScripts('vendor/lua/index.js');
+  const factory = new wasmoon.LuaFactory(new URL('vendor/lua/glue.wasm', self.location.href).href);
+  // Capture the public MEMFS write API so io.write without a final newline is
+  // preserved. The default Emscripten TTY only forwards complete lines.
+  const fs = (await factory.getLuaModule()).module.FS;
+  const write = fs.write;
+  const streams = [null, { decoder: new TextDecoder(), pending: '', prefix: '' },
+    { decoder: new TextDecoder(), pending: '', prefix: '[Error] ' }];
+  fs.write = function(stream, buffer, offset, length, ...rest) {
+    const captured = streams[stream.fd];
+    if (!captured) return write.call(this, stream, buffer, offset, length, ...rest);
+    const text = captured.pending + captured.decoder.decode(buffer.subarray(offset, offset + length), { stream: true });
+    const lines = text.split('\n');
+    captured.pending = lines.pop().slice(0, 65536);
+    lines.forEach(line => output(captured.prefix + line));
+    return length;
+  };
+  const name = request.fileName.replace(/[\\/\x00-\x1f]/g, '_') || 'main.lua';
+  const file = '/home/origo/' + name;
+  await factory.mountFile('/tmp/origo-stdin', request.stdin);
+  await factory.mountFile(file, request.code);
+  const lua = await factory.createEngine({ injectObjects: false, enableProxy: false });
+  lua.global.set('__origo_args', request.args);
+  lua.global.set('__origo_name', request.fileName);
+  try {
+    await lua.doString('arg = __origo_args; arg[0] = __origo_name; __origo_args = nil; __origo_name = nil; ' +
+      'io.stdin = assert(io.open("/tmp/origo-stdin", "r")); io.input(io.stdin)');
+    output('[System] Lua 已就绪，开始运行代码。');
+    await lua.doFile(file);
+    return 0;
+  } catch (error) {
+    if (error?.name === 'ExitStatus' && Number.isInteger(error.status)) return error.status;
+    // Wasmoon updates Error.message after construction. Some ArkWeb versions
+    // eagerly format Error.stack, leaving the original generic error in it.
+    throw new Error(error.message || String(error));
+  } finally {
+    try { await lua.doString('io.stdout:flush(); io.stderr:flush()'); } catch (_) {}
+    for (const stream of streams.slice(1)) {
+      const pending = stream.pending + stream.decoder.decode();
+      if (pending) output(stream.prefix + pending);
+    }
+    lua.global.close();
+  }
+}
+async function runSQL(request) {
+  output('[System] 正在启动内置 SQLite…');
+  importScripts('vendor/sqlite/sqlite3.js');
+  const response = await fetch(new URL('vendor/sqlite/sqlite3.wasm', self.location.href).href);
+  if (!response.ok) throw new Error('内置 SQLite 运行环境读取失败。');
+  const module = await WebAssembly.compile(await response.arrayBuffer());
+  const sqlite = await sqlite3InitModule({
+    instantiateWasm: (imports, ready) => {
+      const instance = new WebAssembly.Instance(module, imports);
+      ready(instance, module);
+      return instance.exports;
+    },
+    print: text => output(text), printErr: text => output('[Error] ' + text) });
+  const db = new sqlite.oo1.DB(':memory:');
+  let rows = 0;
+  let columns = '';
+  const encode = value => JSON.stringify(value, (_, item) => typeof item === 'bigint' ? item.toString() :
+    item instanceof Uint8Array ? { blob: Array.from(item) } : item);
+  try {
+    output('[System] SQLite ' + sqlite.capi.sqlite3_libversion() + ' · 本次使用新的内存数据库。');
+    const execute = sql => db.exec({ sql, rowMode: 'array', callback(row, statement) {
+      rows++;
+      if (rows > 200) return;
+      const names = encode(statement.getColumnNames());
+      if (names !== columns) { columns = names; output('[Columns] ' + names); }
+      output(encode(row));
+    } });
+    // OO1 exec only delivers the first result set. SQLite's own completeness
+    // checker recognizes quoted semicolons, comments and trigger bodies, so
+    // each complete statement can deliver its rows without re-executing SQL.
+    let start = 0;
+    for (let end = request.code.indexOf(';'); end >= 0; end = request.code.indexOf(';', end + 1)) {
+      const sql = request.code.slice(start, end + 1);
+      if (sqlite.capi.sqlite3_complete(sql)) { execute(sql); start = end + 1; }
+    }
+    if (request.code.slice(start).trim()) execute(request.code.slice(start));
+    if (rows > 200) output('[System] 查询结果仅显示前 200 行。');
+    output('[System] SQL 执行完成 · 返回 ' + rows + ' 行 · 累计变更 ' + db.changes(true) + ' 行。');
+    return 0;
+  } finally { db.close(); }
+}
 async function runPlugin(request) {
   const invocation = request.plugin;
   const capabilities = new Set(invocation.capabilities);
@@ -184,6 +281,8 @@ self.onmessage = async ({ data: request }) => {
     let exitCode;
     if (request.plugin) exitCode = await runPlugin(request);
     else if (request.language === 'python') exitCode = await runPython(request);
+    else if (request.language === 'lua') exitCode = await runLua(request);
+    else if (request.language === 'sql') exitCode = await runSQL(request);
     else if (['javascript', 'typescript'].includes(request.language)) exitCode = await runJavaScript(request);
     else throw new Error('此语言尚未接入本地运行器。');
     send({ type: 'done', exitCode });

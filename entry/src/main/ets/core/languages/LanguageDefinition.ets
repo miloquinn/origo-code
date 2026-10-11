@@ -53,7 +53,8 @@ export class GrammarLanguageProvider implements LanguageProvider {
         type = block?.token || 'comment';
         position = close < 0 ? text.length : close + state.length;
         if (close >= 0) { state = ''; }
-      } else if (this.definition.lineComment && text.startsWith(this.definition.lineComment, position)) {
+      } else if (this.definition.lineComment && text.startsWith(this.definition.lineComment, position) &&
+        !blocks.some((item: BlockDelimiter) => text.startsWith(item.open, position))) {
         type = 'comment';
         position = text.length;
       } else {
@@ -80,7 +81,7 @@ export class GrammarLanguageProvider implements LanguageProvider {
           const word = text.substring(start, position);
           let lookAhead = position;
           while (lookAhead < text.length && /\s/.test(text[lookAhead])) { lookAhead++; }
-          type = this.keywords.has(word) ? 'keyword' :
+          type = this.keywords.has(this.id === 'sql' ? word.toLowerCase() : word) ? 'keyword' :
             (/^[A-Z]/.test(word) ? 'type' : (text[lookAhead] === '(' ? 'function' : 'text'));
         } else {
           type = '+-*/=<>!&|?:%'.includes(text[position]) ? 'operator' : 'text';

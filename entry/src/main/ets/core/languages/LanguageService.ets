@@ -25,6 +25,13 @@ export class LanguageService {
         { open: '"""', close: '"""', token: 'string' }, { open: "'''", close: "'''", token: 'string' }
       ] });
     this.registerDefinition({ id: 'json', extensions: [], keywords: ['true', 'false', 'null'] });
+    this.registerDefinition({ id: 'lua', extensions: [],
+      keywords: 'and break do else elseif end false for function goto if in local nil not or repeat return then true until while'.split(' '),
+      lineComment: '--', blocks: [{ open: '--[[', close: ']]', token: 'comment' },
+        { open: '[[', close: ']]', token: 'string' }] });
+    this.registerDefinition({ id: 'sql', extensions: [],
+      keywords: 'select from where insert into values update set delete create table drop alter join left right inner outer on as group by order having limit offset distinct union all null is not and or case when then else end begin commit rollback primary key unique index default constraint references with recursive explain pragma ascending descending asc desc'.split(' '),
+      lineComment: '--', blocks: [{ open: '/*', close: '*/', token: 'comment' }] });
     ['css', 'scss'].forEach((id: string) => this.registerDefinition({ id, extensions: [], keywords: [],
       blocks: [{ open: '/*', close: '*/', token: 'comment' }] }));
     ['html', 'xml'].forEach((id: string) => this.registerDefinition({ id, extensions: [], keywords: [],

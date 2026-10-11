@@ -7,7 +7,9 @@ export class LocalRuntimeAssets {
     'index.html', 'runner.js', 'worker.js',
     'vendor/pyodide/pyodide.js', 'vendor/pyodide/pyodide.asm.js',
     'vendor/pyodide/pyodide.asm.wasm', 'vendor/pyodide/python_stdlib.zip',
-    'vendor/pyodide/pyodide-lock.json', 'vendor/typescript/typescript.js'
+    'vendor/pyodide/pyodide-lock.json', 'vendor/typescript/typescript.js',
+    'vendor/lua/index.js', 'vendor/lua/glue.wasm',
+    'vendor/sqlite/sqlite3.js', 'vendor/sqlite/sqlite3.wasm'
   ];
 
   public static respond(url: string): WebResourceResponse {

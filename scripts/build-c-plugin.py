@@ -34,5 +34,6 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
 module_spec = importlib.util.spec_from_file_location('origo_packager', root / 'scripts/package-plugin.py')
 packager = importlib.util.module_from_spec(module_spec)
 module_spec.loader.exec_module(packager)
-result = packager.package_plugin(staging, root / 'build/plugins/community.c-wasm-1.0.0.origo-plugin')
+version = json.loads((example / 'manifest.json').read_text(encoding='utf-8'))['version']
+result = packager.package_plugin(staging, root / f'build/plugins/community.c-wasm-{version}.origo-plugin')
 print(f'C plugin ready: {result} ({result.stat().st_size} bytes)', flush=True)

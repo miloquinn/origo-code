@@ -11,8 +11,8 @@ flowchart TB
   Commands[原生菜单中的扩展命令] --> Host[ExtensionHost API v1]
   Host --> Store
   Host --> Language
-  UI --> Runner[本地运行：JavaScript / TypeScript / Python]
-  Runner --> Worker[独立 Web Worker：输入 / 输出 / 超时]
+  UI --> Runner[本地运行：JavaScript / TypeScript / Python / Lua / SQL]
+  Runner --> Worker[独立 Web Worker：输入 / 输出 / 停止 / 超时]
   Worker --> Assets[随包运行资产：禁止外部请求]
   UI --> Plugins[PluginStore：本地导入 / 校验 / 安装状态]
   Plugins --> Adapter[ImportedExtension：命令与语言贡献]

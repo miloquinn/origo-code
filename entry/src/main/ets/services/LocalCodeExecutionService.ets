@@ -22,8 +22,13 @@ export class CodeExecutionService {
   private constructor() {}
 
   public static getInstance(): CodeExecutionService { return CodeExecutionService.instance; }
-  public getSupportedLanguages(): string[] { return ['javascript', 'typescript', 'python']; }
+  public getSupportedLanguages(): string[] { return ['javascript', 'typescript', 'python', 'lua', 'sql']; }
   public isLanguageSupported(language: string): boolean { return this.getSupportedLanguages().includes(language); }
+
+  public async stop(controller: webview.WebviewController): Promise<void> {
+    const id = this.activeId;
+    if (id) { await controller.runJavaScript(`globalThis.origoRuntime?.cancel(${id})`); }
+  }
 
   public async executeCode(controller: webview.WebviewController, code: string, language: string,
     fileName: string, stdin: string, args: string[], timeoutMs: number,
@@ -42,10 +47,10 @@ export class CodeExecutionService {
         const result = await controller.runJavaScript(`globalThis.origoRuntime?.poll(${id}) ?? null`);
         const state = JSON.parse(result) as LocalRunState | null;
         if (!state) { throw new Error('本地运行器已重置'); }
-        if (state.logs.length) { onOutput(state.logs); }
         if (!Array.isArray(state.logs) || typeof state.done !== 'boolean' || !Number.isInteger(state.exitCode)) {
           throw new Error('运行器返回了无效结果');
         }
+        if (state.logs.length) { onOutput(state.logs); }
         if (state.done) {
           return { exitCode: state.exitCode, duration: Date.now() - start, language, pluginResult: state.result };
         }

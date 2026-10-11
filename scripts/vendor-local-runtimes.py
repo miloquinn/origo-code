@@ -1,8 +1,10 @@
 """Vendor pinned offline runtime files; record upstream URLs and SHA-256 hashes."""
 import hashlib
 import json
+import io
 from pathlib import Path
 import urllib.request
+import zipfile
 
 root = Path(__file__).resolve().parents[1] / 'entry/src/main/resources/rawfile/runtime/vendor'
 sources = {
@@ -16,18 +18,28 @@ sources = {
 }
 manifest_path = root / 'manifest.json'
 previous = json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
+sources.update({name: receipt['url'] for name, receipt in previous.items()})
 manifest = {}
+archives = {}
 for name, url in sources.items():
     target = root / name
     target.parent.mkdir(parents=True, exist_ok=True)
     if not target.exists():
-        with urllib.request.urlopen(url, timeout=90) as response:
-            data = response.read()
+        receipt = previous.get(name, {})
+        if url not in archives:
+            with urllib.request.urlopen(url, timeout=90) as response:
+                archives[url] = response.read()
+        data = archives[url]
+        if 'archiveMember' in receipt:
+            if hashlib.sha256(data).hexdigest() != receipt['archiveSha256']:
+                raise RuntimeError(f'Runtime archive integrity mismatch: {name}')
+            with zipfile.ZipFile(io.BytesIO(data)) as archive:
+                data = archive.read(receipt['archiveMember'])
         target.write_bytes(data)
     data = target.read_bytes()
     digest = hashlib.sha256(data).hexdigest()
     if name in previous and digest != previous[name]['sha256']:
         raise RuntimeError(f'Runtime integrity mismatch: {name}')
-    manifest[name] = {'url': url, 'sha256': digest, 'bytes': len(data)}
+    manifest[name] = {**previous.get(name, {}), 'url': url, 'sha256': digest, 'bytes': len(data)}
     print(name, len(data), digest, flush=True)
-manifest_path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+manifest_path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8', newline='\n')

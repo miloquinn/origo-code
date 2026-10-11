@@ -106,7 +106,7 @@ def export_file(filename):
 def main():
     restart()
     for name, target in [('community.hello-1.0.0.origo-plugin', 'ui-hello.origo-plugin'),
-                         ('community.c-wasm-1.0.0.origo-plugin', 'ui-c-wasm.origo-plugin')]:
+                         ('community.c-wasm-1.1.0.origo-plugin', 'ui-c-wasm.origo-plugin')]:
         fixture = output / target
         shutil.copyfile(Path('build/plugins', name), fixture)
         seed(fixture)

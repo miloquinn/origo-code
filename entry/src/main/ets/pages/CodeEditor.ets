@@ -1029,6 +1029,7 @@ struct CodeEditor {
       onRunCode: (): void => {
         this.runCode();
       },
+      onStopCode: (): void => { this.stopCode(); },
       onBuildCode: (): void => { this.runCode('build'); },
       onOpenPlugins: (): void => { router.pushUrl({ url: 'pages/Plugins' }); },
       onOpenBuildArtifacts: (): void => { router.pushUrl({ url: 'pages/BuildArtifacts' }); },
@@ -1579,6 +1580,12 @@ struct CodeEditor {
   /**
    * 运行代码
    */
+  private async stopCode(): Promise<void> {
+    if (!this.isExecutingCode) { return; }
+    try { await this.codeExecutionService.stop(this.webController); }
+    catch (_) { this.showToast('停止失败，请稍后重试'); }
+  }
+
   private async runCode(operation: string = 'run') {
     if (this.isExecutingCode) { return; }
     const executionLanguage = this.getExecutionLanguage();
@@ -1606,7 +1613,7 @@ struct CodeEditor {
     if (!this.codeExecutionService.isLanguageSupported(executionLanguage)) {
       this.lastRunExitCode = 1;
       this.consoleLogs = [...this.consoleLogs, `[Error] ${executionLanguage} 尚未接入本地运行器。`,
-        '[System] 内置 JavaScript、TypeScript 和 Python。其他语言可安装运行插件，或继续编辑和保存。'];
+        '[System] 内置 JavaScript、TypeScript、Python、Lua 和 SQL。其他语言可安装运行插件，或继续编辑和保存。'];
       return;
     }
     this.isExecutingCode = true;
@@ -2177,6 +2184,7 @@ struct CodeEditor {
         bgColor: this.currentTheme.colors.surface,
         textColor: this.currentTheme.colors.text,
         primaryColor: this.currentTheme.colors.primary,
+        initialLanguage: this.language,
         onConfirm: (template: CodeTemplate) => {
           this.insertTemplate(template);
         }

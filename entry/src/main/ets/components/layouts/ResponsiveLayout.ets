@@ -91,6 +91,7 @@ export interface EditorCallbacks {
   onOpenSettings: () => void;
   onEditorPreferencesChange: () => void;
   onRunCode: () => void;
+  onStopCode: () => void;
   onBuildCode: () => void;
   onOpenPlugins: () => void;
   onOpenBuildArtifacts: () => void;

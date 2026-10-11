@@ -112,7 +112,7 @@ self.origoPlugin = {
 
 读取资产的 URL 必须来自 api.assetUrl；自带库的 baseUrl 应指向同一插件包内的目录。宿主只开放本次插件的资源租约，不开放其他安装包。请求不会访问 CDN，库必须完整打包其脚本、WASM、标准库和许可文件。
 
-## C 工具链示例
+## C / C++ 工具链示例
 
 [c-wasm](../examples/plugins/c-wasm) 是完整示例，采用固定版本 @live-codes/clang-wasm 0.3.0，包含 Clang 22.1.8、链接器、标准库、运行器和许可证。下载来源、字节数、SHA-256 固定在 toolchain-lock.json，构建时逐一验证：
 
@@ -120,9 +120,9 @@ self.origoPlugin = {
 python scripts/build-c-plugin.py
 ```
 
-生成 build/plugins/community.c-wasm-1.0.0.origo-plugin，约 29 MB。这个开发步骤需要联网取得固定资产；安装后的编译运行完全在设备本地进行。C 插件单独分发，基础 HAP 不包含 C 工具链。
+生成 build/plugins/community.c-wasm-1.1.0.origo-plugin，约 29 MB。这个开发步骤需要联网取得固定资产；安装后的编译运行完全在设备本地进行。C / C++ 插件单独分发，基础 HAP 不包含该工具链。同 ID 可以替换安装旧版本，新增 C++ 运行器。
 
-示例支持 GNU C17 单文件程序、标准库、运行参数和标准输入。运行实际编译并执行程序；构建实际生成 WASI Preview 1 .wasm 文件，在“更多 → 导出编译产物”选择系统文件位置保存。产物需要 WASI Preview 1 运行器，浏览器不能直接当普通网页模块启动。当前不提供多源文件工程、第三方 C 库、原生可执行文件或 HarmonyOS HAP 打包；其他作者可以根据同一 runner/artifacts 协议携带自己的工具链。
+示例支持 GNU C17 / GNU C++20 单文件程序、C / C++ 标准库、运行参数和标准输入。运行实际编译并执行程序；构建实际生成 WASI Preview 1 .wasm 文件，在“更多 → 导出编译产物”选择系统文件位置保存。产物需要 WASI Preview 1 运行器，浏览器不能直接当普通网页模块启动。当前不提供多源文件工程、第三方 C / C++ 库、原生可执行文件或 HarmonyOS HAP 打包；其他作者可以根据同一 runner/artifacts 协议携带自己的工具链。
 
 ## 生命周期、限制与验证
 
@@ -150,4 +150,4 @@ node scripts/plugin-tests.cjs
 python scripts/native-plugin-smoke.py --device 127.0.0.1:5555
 ```
 
-核心检查覆盖归档攻击、文件哈希、安装状态、失败替换、资源租约、旧文档版本、真实 Worker 命令及真实 C 编译/标准输入/参数/退出码/诊断/WASI 产物。设备脚本仅用于一次性开发模拟器，会导入示例并创建唯一命名的测试源文件；宽屏增加 --wide。
+核心检查覆盖归档攻击、文件哈希、安装状态、失败替换、资源租约、旧文档版本、真实 Worker 命令及真实 C / C++ 编译、标准输入、参数、退出码、诊断和 WASI 产物。新增语言的设备回归使用 scripts/native-added-runtimes-smoke.py。设备脚本仅用于一次性开发模拟器，会导入示例并创建唯一命名的测试源文件；宽屏增加 --wide。

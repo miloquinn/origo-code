@@ -41,7 +41,7 @@ export struct RunConfigPanel {
 
   build() {
     Column({ space: 16 }) {
-      Text('JavaScript、TypeScript 与 Python 可本地运行，插件可添加其他语言。Python 支持随包标准库；运行文件为临时文件。标准预设采用插件推荐超时，自定义超时按填写值执行。')
+      Text('内置 JavaScript、TypeScript、Python、Lua 和 SQL（SQLite），插件可添加 C / C++ 等语言。Python 支持随包标准库；SQL 每次使用新的内存数据库；运行文件为临时文件。标准预设采用插件推荐超时，自定义超时按填写值执行。')
         .fontSize(13).fontColor(this.theme.colors.textSecondary).width('100%')
       Row({ space: 12 }) {
         Text('运行语言').fontSize(16).fontColor(this.theme.colors.text)

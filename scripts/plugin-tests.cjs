@@ -28,7 +28,7 @@ const source = path.join(workspace, 'entry/src/main/ets');
 const { parsePluginManifest } = require(path.join(source, 'core/plugins/PluginProtocol.ets'));
 const { inspectPluginArchive } = require(path.join(source, 'core/plugins/PluginArchive.ets'));
 const helloPackage = path.join(workspace, 'build/plugins/community.hello-1.0.0.origo-plugin');
-const cPackage = path.join(workspace, 'build/plugins/community.c-wasm-1.0.0.origo-plugin');
+const cPackage = path.join(workspace, 'build/plugins/community.c-wasm-1.1.0.origo-plugin');
 const arrayBuffer = bytes => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
 function packageManifest(bytes) {
   const start = 30 + bytes.readUInt16LE(26) + bytes.readUInt16LE(28);
@@ -271,6 +271,31 @@ test('actual C plugin reports compile diagnostics without generating an artifact
   assert.equal(messages.find(m=>m.type==='done').exitCode,1);
   assert(messages.some(m=>m.type==='output'&&m.text.includes('missing_name')));
   assert.equal(messages.find(m=>m.type==='result').result.artifacts.length,0);
+});
+test('actual C++20 plugin executes standard-library containers, input and arguments',async()=>{
+  assert.equal(store.findRunner('cpp', 'run').runner.id, 'community.c-wasm.cpp');
+  const messages=await runWorker(path.join(workspace,'build/plugins/c-wasm'),c.manifest,
+    'run','community.c-wasm.cpp',
+    '#include <iostream>\n#include <vector>\n#include <numeric>\n#include <ranges>\n' +
+    'int main(int argc,char**argv){int n;std::cin>>n;std::vector<int> v{n, n};' +
+    'std::cout<<"CPP_RUN_OK "<<std::accumulate(v.begin(),v.end(),0)<<" "<<argv[1]<<std::endl;return 3;}',
+    {language:'cpp',fileName:'main.cpp',stdin:'21\n',args:['local']});
+  assert.equal(messages.find(m=>m.type==='done').exitCode,3,JSON.stringify(messages.filter(m=>m.type==='output')));
+  assert(messages.some(m=>m.type==='output'&&m.text.includes('CPP_RUN_OK 42 local')));
+});
+test('C++ build produces a valid WASI artifact and diagnostics refuse a broken build',async()=>{
+  const build=await runWorker(path.join(workspace,'build/plugins/c-wasm'),c.manifest,
+    'build','community.c-wasm.cpp','#include <iostream>\nint main(){std::cout<<"CPP_BUILD_OK";}',
+    {language:'cpp',fileName:'example.cc'});
+  assert.equal(build.find(m=>m.type==='done').exitCode,0,JSON.stringify(build.filter(m=>m.type==='output')));
+  const artifact=build.find(m=>m.type==='result').result.artifacts[0];
+  assert.equal(artifact.name,'example.wasm');
+  const mod=await WebAssembly.compile(Buffer.from(artifact.data,'base64'));
+  assert(WebAssembly.Module.imports(mod).every(i=>i.module==='wasi_snapshot_preview1'));
+  const failed=await runWorker(path.join(workspace,'build/plugins/c-wasm'),c.manifest,
+    'build','community.c-wasm.cpp','int main(){missing_cpp;}',{language:'cpp',fileName:'main.cpp'});
+  assert.equal(failed.find(m=>m.type==='done').exitCode,1);
+  assert.equal(failed.find(m=>m.type==='result').result.artifacts.length,0);
 });
 test('uninstall removes registrations from store while leaving other plugins intact',()=>{
   store.uninstall(hello.manifest.id);

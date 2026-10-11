@@ -9,14 +9,16 @@
 - 原生 RichEditor 编辑与实时词法高亮，收起键盘即可阅读，按文档缓存分析结果。
 - 多文件标签、内部工作区文件列表、新建、打开、保存、导入、导出与搜索。
 - 系统深浅色跟随、手动主题选择与偏好保存；编辑、高亮、菜单、Sheet 和系统栏统一切换。
-- JavaScript、TypeScript 与 Python 本地离线执行，支持标准输入、参数、超时停止与控制台；其他语言可编辑和保存。
+- JavaScript、TypeScript、Python、Lua 与 SQL 本地离线执行，支持标准输入、参数、手动停止、超时停止与控制台。
 - 自有原生扩展 API v1：命令、语言定义、语言提供器与版本化文档编辑。内置文本工具可从“更多 → 扩展命令”运行。
 - 可安装插件 API v1：本地导入 .origo-plugin 包，预览权限、安装或替换、启用、停用与卸载；插件可以添加命令、语言高亮、运行器和可导出的编译产物。
-- C 示例插件提供 Clang 22.1.8 / GNU C17 单文件本地编译、运行与 WASI Preview 1 WebAssembly 导出，工具链随插件提供。
+- C / C++ 示例插件提供 Clang 22.1.8 / GNU C17、GNU C++20 单文件本地编译、运行与 WASI Preview 1 WebAssembly 导出，工具链随插件提供。
 
 在线插件下载、VS Code VSIX 兼容、补全、LSP、大文件可编辑视口、跨标签撤销和 Markdown 排版预览尚未实现；工作区目录树也仍需继续完善。
 
 Python 使用内置 CPython 3.12.7 / Pyodide 0.27.7，支持随包标准库，不支持安装第三方包或访问工作区；TypeScript 使用内置 5.9.3 转译器执行单文件脚本，不提供类型检查或 Node.js 模块。每次运行创建独立的 Worker，运行文件为临时文件，输出最多 64 Ki 字符 / 2,000 条。
+
+Lua 使用 Wasmoon 1.16.0 / Lua 5.4，支持标准库、io.read / io.stdin、arg 和临时文件。SQL 使用 SQLite 3.54.0，每次创建新的内存数据库，支持多语句和事务，最多显示 200 行查询结果。使用方法和示例见 [本地运行指南](docs/LOCAL_RUN.md)。
 
 ## 开发
 
@@ -26,6 +28,7 @@ Python 使用内置 CPython 3.12.7 / Pyodide 0.27.7，支持随包标准库，�
 . .\env.ps1
 ohpm install
 node scripts/core-tests.cjs
+node scripts/local-runtime-tests.cjs
 hvigorw --mode module -p product=default -p module=entry@default -p buildMode=debug assembleHap --no-daemon
 ```
 

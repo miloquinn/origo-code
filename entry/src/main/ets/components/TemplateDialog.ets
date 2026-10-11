@@ -11,9 +11,13 @@ export struct TemplateDialog {
   @Prop bgColor: ResourceColor = '#1E1E1E';
   @Prop textColor: ResourceColor = '#FFFFFF';
   @Prop primaryColor: ResourceColor = '#0A59F7';
+  @Prop initialLanguage: string = 'javascript';
   onConfirm?: (template: CodeTemplate) => void;
   
   aboutToAppear() {
+    const initial = CodeTemplateData.getAllTemplates().find((template: CodeTemplate) =>
+      template.language === this.initialLanguage);
+    if (initial) { this.selectedCategory = initial.category; }
     this.loadTemplates();
   }
   

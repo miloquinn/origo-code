@@ -104,6 +104,22 @@ test('Markdown fences retain state until a matching closing marker', () => {
   const inline = provider.tokenizeLine('元代码 **bold** `code` [link](url)','');
   assert.equal(inline.tokens.map(token => token.value).join(''),inline.text);
 });
+test('Lua block comments override line comments and retain multiline state', () => {
+  assert.equal(LanguageRegistryService.getInstance().getLanguageFromFileName('sample.LUA'), 'lua');
+  const provider = language.getProvider('lua');
+  const first = provider.tokenizeLine('--[[ long comment', '');
+  assert.equal(first.outgoingState, ']]');
+  const second = provider.tokenizeLine('end ]] local n = 42', first.outgoingState);
+  assert.equal(second.outgoingState, '');
+  assert.equal(second.tokens[0].type, 'comment');
+  assert(second.tokens.some(token => token.type === 'keyword' && token.value === 'local'));
+});
+test('SQL language association and keywords support mixed case', () => {
+  assert.equal(LanguageRegistryService.getInstance().getPreferredSuffix('SQL'), '.sql');
+  const line = language.getProvider('sql').tokenizeLine("SeLeCt name FrOm users WHERE id = 42 -- comment", '');
+  assert.deepEqual(line.tokens.filter(token => token.type === 'keyword').map(token => token.value), ['SeLeCt', 'FrOm', 'WHERE']);
+  assert.equal(line.tokens.map(token => token.value).join(''), line.text);
+});
 test('incremental analysis matches a full rebuild after 300 multiline edits', () => {
   const document = new TextDocument('test:incremental', 'javascript', 'const a = 1;\n/* comment\nend */\nconsole.log(a);');
   const session = new HighlightSession(language.getProvider('javascript'));

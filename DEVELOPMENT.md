@@ -88,6 +88,8 @@ node scripts/core-tests.cjs
 python scripts/package-plugin.py examples/plugins/hello-world build/plugins/community.hello-1.0.0.origo-plugin
 python scripts/build-c-plugin.py
 node scripts/plugin-tests.cjs
+node scripts/local-runtime-tests.cjs
+python scripts/native-added-runtimes-smoke.py --device 127.0.0.1:5555
 python scripts/native-plugin-smoke.py --device 127.0.0.1:5555 --output entry/build/native-ui-review/plugins-phone
 python scripts/native-plugin-smoke.py --device 127.0.0.1:5557 --wide --output entry/build/native-ui-review/plugins-wide
 python scripts/native-plugin-picker-smoke.py --device 127.0.0.1:5555 --output entry/build/native-ui-review/plugin-picker

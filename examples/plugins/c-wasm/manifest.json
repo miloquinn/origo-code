@@ -1,8 +1,8 @@
 {
   "formatVersion": 1, "apiVersion": 1, "runtime": "worker-js",
-  "id": "community.c-wasm", "name": "C 本地编译", "publisher": "Origo 示例 / Clang 开源工具链",
-  "version": "1.0.0",
-  "description": "使用随插件提供的 Clang 22.1.8 编译单文件 C 程序，支持本地运行、标准输入、参数和导出 WASI Preview 1 WebAssembly。",
+  "id": "community.c-wasm", "name": "C / C++ 本地编译", "publisher": "Origo 示例 / Clang 开源工具链",
+  "version": "1.1.0",
+  "description": "使用随插件提供的 Clang 22.1.8 编译单文件 C17 / C++20 程序，支持标准库、本地运行、标准输入、参数和导出 WASI Preview 1 WebAssembly。",
   "main": "main.js", "capabilities": ["languages", "documents.read", "runners", "artifacts"],
   "contributes": {
     "commands": [],
@@ -10,10 +10,17 @@
       "id": "c", "extensions": ["c", "h"],
       "keywords": ["auto", "break", "case", "char", "const", "continue", "default", "do", "double", "else", "enum", "extern", "float", "for", "goto", "if", "inline", "int", "long", "register", "restrict", "return", "short", "signed", "sizeof", "static", "struct", "switch", "typedef", "union", "unsigned", "void", "volatile", "while", "_Bool", "_Static_assert"],
       "lineComment": "//", "blocks": [{"open": "/*", "close": "*/", "token": "comment"}]
+    }, {
+      "id": "cpp", "extensions": ["cpp", "cc", "cxx", "hpp"],
+      "keywords": ["alignas", "alignof", "auto", "bool", "break", "case", "catch", "char", "class", "concept", "const", "constexpr", "continue", "decltype", "default", "delete", "do", "double", "else", "enum", "explicit", "export", "extern", "false", "float", "for", "friend", "if", "inline", "int", "long", "namespace", "new", "noexcept", "nullptr", "operator", "private", "protected", "public", "requires", "return", "short", "signed", "sizeof", "static", "struct", "switch", "template", "this", "throw", "true", "try", "typedef", "typename", "union", "unsigned", "using", "virtual", "void", "volatile", "while"],
+      "lineComment": "//", "blocks": [{"open": "/*", "close": "*/", "token": "comment"}]
     }],
     "runners": [{
       "id": "community.c-wasm.c", "title": "C 编译与运行",
       "languages": ["c"], "operations": ["run", "build"], "timeoutMs": 60000
+    }, {
+      "id": "community.c-wasm.cpp", "title": "C++ 编译与运行",
+      "languages": ["cpp"], "operations": ["run", "build"], "timeoutMs": 60000
     }]
   }
 }

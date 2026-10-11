@@ -48,5 +48,49 @@
     "url": "https://cdn.jsdelivr.net/npm/typescript@5.9.3/ThirdPartyNoticeText.txt",
     "sha256": "1af3c68039c57e539422da82a4faada506ce6d0ea6f90e0b699d02dbcdb7a90c",
     "bytes": 37824
+  },
+  "lua/index.js": {
+    "url": "https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/index.js",
+    "sha256": "dc2dcf019449008bb224370052473dc760db28b3ba14fc604e1ca3e8646af35d",
+    "bytes": 151652
+  },
+  "lua/glue.wasm": {
+    "url": "https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/dist/glue.wasm",
+    "sha256": "95f3f19ddb740125883bc41d5ec670cd0828e7b58c8bdad385323cbff497b55c",
+    "bytes": 271581
+  },
+  "lua/LICENSE": {
+    "url": "https://cdn.jsdelivr.net/npm/wasmoon@1.16.0/LICENSE",
+    "sha256": "9ed9226c0138819a0859cf3c55a3414b4a186a17a4eaf4b5a51ceed7937615ac",
+    "bytes": 1074
+  },
+  "sqlite/sqlite3.js": {
+    "url": "https://www.sqlite.org/2026/sqlite-wasm-3540000.zip",
+    "archiveMember": "sqlite-wasm-3540000/jswasm/sqlite3.js",
+    "archiveSha256": "5086d3ed23f0adfa2ee4f4eb306223ca7f4fd011ec23b50aa082473c8192100f",
+    "sha256": "b0adb8b459dbf082b171ab99089ea9596240af0add5899f3651eb32bd7a39a44",
+    "bytes": 439680
+  },
+  "sqlite/sqlite3.wasm": {
+    "url": "https://www.sqlite.org/2026/sqlite-wasm-3540000.zip",
+    "archiveMember": "sqlite-wasm-3540000/jswasm/sqlite3.wasm",
+    "archiveSha256": "5086d3ed23f0adfa2ee4f4eb306223ca7f4fd011ec23b50aa082473c8192100f",
+    "sha256": "4f0bbae88a25ace2c9e5f8651d78cc76465ae3f66480ffa3cb196c89fa83ac33",
+    "bytes": 879148
+  },
+  "lua/LUA-LICENSE.html": {
+    "url": "https://www.lua.org/license.html",
+    "sha256": "9fa02db000d8178643a592032fab2e1d2ba6d9e2f609f149fc113d30d32dbea2",
+    "bytes": 3809
+  },
+  "sqlite/LICENSE.html": {
+    "url": "https://www.sqlite.org/copyright.html",
+    "sha256": "44ca9f793055c8e32fc65f65a4f5bcf813a33f5bdaaa084067dd617a4ed3cc70",
+    "bytes": 8351
+  },
+  "sqlite/EMSCRIPTEN-LICENSE": {
+    "url": "https://raw.githubusercontent.com/emscripten-core/emscripten/5.0.1/LICENSE",
+    "bytes": 5093,
+    "sha256": "620a78084fc7ca97c0b5dea9abf891f3ffcadfdbf305276f099c9c4e12fc1d86"
   }
 }

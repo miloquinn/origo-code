@@ -155,6 +155,32 @@ export class CodeTemplateData {
         category: 'Python'
       },
       
+      // 可直接运行的本地示例
+      {
+        id: 'py_local_example', name: '本地运行示例', description: 'Python 标准库，可直接运行',
+        language: 'python', category: 'Python',
+        code: 'import math\nprint("Python 本地运行", math.factorial(5))'
+      },
+      {
+        id: 'lua_local_example', name: '本地运行示例', description: 'Lua 标准库，可直接运行',
+        language: 'lua', category: 'Lua',
+        code: '-- 运行配置可填写标准输入和参数\nprint("Lua 本地运行", math.floor(6 * 7))\n-- print(io.read("*l"), arg[1])'
+      },
+      {
+        id: 'sql_local_example', name: 'SQLite 查询', description: '内存数据库，每次运行重新创建',
+        language: 'sql', category: 'SQL',
+        code: 'CREATE TABLE scores(name TEXT, score INTEGER);\nINSERT INTO scores VALUES(\'元代码\', 42), (\'离线\', 60);\nSELECT * FROM scores ORDER BY score;\nSELECT AVG(score) AS average FROM scores;'
+      },
+      {
+        id: 'c_local_example', name: 'C 本地编译示例', description: '安装 C / C++ 插件后运行或导出 WASM',
+        language: 'c', category: 'C',
+        code: '#include <stdio.h>\nint main(void) {\n    printf("C 本地运行 %d\\n", 6 * 7);\n    return 0;\n}'
+      },
+      {
+        id: 'cpp_local_example', name: 'C++ 标准库示例', description: '安装 C / C++ 插件后运行或导出 WASM',
+        language: 'cpp', category: 'C++',
+        code: '#include <iostream>\n#include <vector>\n#include <numeric>\nint main() {\n    std::vector<int> values{20, 22};\n    std::cout << std::accumulate(values.begin(), values.end(), 0) << std::endl;\n}'
+      },
       // JSON 模板
       {
         id: 'json_object',
