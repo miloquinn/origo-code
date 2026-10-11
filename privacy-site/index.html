@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="元代码应用隐私政策：本地编辑、离线运行、插件权限及数据管理。">
+  <title>元代码 · 隐私政策</title>
+  <style>
+    :root { color-scheme: light dark; font-family: system-ui, -apple-system, "Microsoft YaHei", sans-serif; }
+    body { margin: 0; background: #f5f7fb; color: #202937; line-height: 1.85; }
+    main { max-width: 800px; margin: 48px auto; padding: 36px; background: #fff; border-radius: 16px; }
+    h1 { font-size: 30px; margin: 0 0 8px; } h2 { font-size: 21px; margin-top: 30px; }
+    p, li { overflow-wrap: anywhere; } a { color: #245fbe; } .meta { color: #596579; }
+    footer { border-top: 1px solid #dde3ec; margin-top: 32px; padding-top: 20px; }
+    @media (max-width: 640px) { main { margin: 0; border-radius: 0; padding: 24px 20px; } }
+    @media (prefers-color-scheme: dark) { body { background: #111722; color: #e3e9f2; } main { background: #1b2432; } .meta { color: #acb8cb; } a { color: #9fc5ff; } footer { border-color: #394658; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>元代码隐私政策</h1>
+  <p class="meta">更新及生效日期：2026年10月11日 · 适用于元代码 4.1.0</p>
+  <p>元代码是 HarmonyOS 代码编辑器，由谢旺涛提供。本政策说明您使用应用时的数据处理方式，以及查看、管理和删除数据的方法。您可通过 <a href="mailto:1271791804@qq.com">1271791804@qq.com</a> 联系开发者。</p>
+
+  <h2>一、编辑内容与本地数据</h2>
+  <p>应用无需注册或登录账号。您创建、打开和编辑的代码文件在设备本地处理；编辑偏好、最近文件记录和运行历史保存在应用的本地存储中，用于恢复工作区和提供编辑体验。应用不将这些内容发送到开发者服务器，也未集成广告或用户行为统计服务。</p>
+  <p>打开、导入、保存和导出外部文件时，应用通过系统文件选择器获取您所选文件或目标位置的访问权限。应用内部文件用于保存您创建的代码及插件生成的编译产物。</p>
+
+  <h2>二、离线代码运行</h2>
+  <p>JavaScript、TypeScript、Python、Lua 与 SQLite 使用安装包内置的运行环境，在设备本地执行。应用不提供远程代码执行，不会将代码、标准输入或命令行参数上传到第三方运行服务。</p>
+  <p>运行环境中的临时文件只在该次运行期间保留，不会直接读写您的工作区目录；需要保留编辑内容或编译产物时，请使用应用的保存或导出功能。Python 暂不支持 pip，JavaScript/TypeScript 不提供 Node.js 模块，SQLite 每次运行使用临时内存数据库。</p>
+
+  <h2>三、本地插件及其权限</h2>
+  <p>您可以主动从本地导入第三方插件。安装前，应用展示插件声明的能力；您可在插件管理中启用、停用、替换或卸载插件。在线插件下载目前尚未提供。</p>
+  <p>获得读取或修改文档能力的插件可以处理当前文档，修改操作须通过宿主的文档版本校验。插件可访问自身包内资源，当前插件 API 不提供联网、任意系统文件或工作区目录访问接口。C/C++ 示例插件需另行本地导入，其编译和 WebAssembly 运行在设备本地完成；导出产物时由您选择保存位置。</p>
+  <p>插件包、发布者名称及声明由插件作者提供。包内哈希用于检查完整性，不代表发布者身份认证。请核对来源及安装前展示的权限，并仅安装您信任的插件。</p>
+
+  <h2>四、系统能力与主动对外联系</h2>
+  <p>应用使用系统文件选择器、应用沙箱及 ArkWeb 等系统能力。运行页面加载随包资源；本地代码运行不依赖外部运行服务。您主动打开 GitHub、隐私政策等外部链接后，相应网站会按照自身政策处理网络请求。</p>
+  <p>使用应用内邮件反馈会唤起系统邮件应用。只有您主动发送邮件后，开发者才收到您的邮箱地址和邮件内容，并用于回复反馈；请勿在反馈中附带不必要的敏感资料或私密代码。</p>
+  <p>应用允许系统备份与恢复。如果您启用了 HarmonyOS 备份服务，系统可能依照您的设置备份或恢复应用数据。其存储位置、保留期限及删除方式由系统备份服务管理，请在系统设置中查看和管理。</p>
+
+  <h2>五、保存期限、删除及您的选择</h2>
+  <p>应用本地数据保留至您主动删除相关文件、卸载插件、清除应用数据或卸载应用。您可在编辑器中查看和修改文件、使用文件管理删除文件，并通过系统应用设置清除应用数据。导出到应用外部的文件以及系统备份中的数据，需要您在对应文件位置或备份设置中单独管理。</p>
+  <p>您可随时停止代码运行或停用插件。需要了解本政策、询问数据处理方式或提出相关请求时，可通过上述邮箱联系开发者。对于仅存储在您设备上的内容，开发者无法远程查看、修改或恢复。</p>
+
+  <h2>六、数据保护与未成年人</h2>
+  <p>应用采用系统沙箱、运行隔离、插件能力声明及资源完整性检查等措施保护本地数据。请妥善管理设备访问权限，及时安装系统和应用更新，并在需要时自行备份重要文件。</p>
+  <p>应用不要求填写年龄或身份资料。未成年人应在监护人的指导下阅读本政策并使用应用，监护人可协助管理本地文件和插件。</p>
+
+  <h2>七、本政策网页的托管</h2>
+  <p>本页面使用 Cloudflare 托管。访问网页时，托管服务可能为传输内容、保障安全和排查故障处理 IP 地址、浏览器信息及请求记录，具体见 <a href="https://www.cloudflare.com/privacypolicy/" rel="noopener noreferrer">Cloudflare 隐私政策</a>。本页面不包含广告、分析脚本或代码上传功能；查看本页面不会向托管服务发送您在元代码中编辑的代码。</p>
+
+  <h2>八、政策更新与联系</h2>
+  <p>功能或数据处理方式发生变化时，我们会更新本政策并标注日期；涉及需要您重新作出选择的变化，会通过应用中的相应提示说明。您可在本页面查阅当前政策。</p>
+  <footer>应用：元代码<br>开发者：谢旺涛<br>联系邮箱：<a href="mailto:1271791804@qq.com">1271791804@qq.com</a><br>开源仓库：<a href="https://github.com/miloquinn/origo-code" rel="noopener noreferrer">miloquinn/origo-code</a></footer>
+</main>
+</body>
+</html>
