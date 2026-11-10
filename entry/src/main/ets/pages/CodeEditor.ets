@@ -143,7 +143,9 @@ struct CodeEditor {
   private newFileDialogController: CustomDialogController = new CustomDialogController({
     builder: NewFileDialog({
       bgColor: this.currentTheme.colors.surface,
+      inputBgColor: this.currentTheme.colors.background,
       textColor: this.currentTheme.colors.text,
+      secondaryTextColor: this.currentTheme.colors.textSecondary,
       primaryColor: this.currentTheme.colors.primary,
       titleText: '新建文件',
       confirmText: '创建',
@@ -189,7 +191,9 @@ struct CodeEditor {
   private renameDialogController: CustomDialogController = new CustomDialogController({
     builder: NewFileDialog({
       bgColor: this.currentTheme.colors.surface,
+      inputBgColor: this.currentTheme.colors.background,
       textColor: this.currentTheme.colors.text,
+      secondaryTextColor: this.currentTheme.colors.textSecondary,
       primaryColor: this.currentTheme.colors.primary,
       titleText: '重命名',
       confirmText: '保存',
@@ -2022,7 +2026,9 @@ struct CodeEditor {
     this.newFileDialogController = new CustomDialogController({
       builder: NewFileDialog({
         bgColor: this.currentTheme.colors.surface,
+        inputBgColor: this.currentTheme.colors.background,
         textColor: this.currentTheme.colors.text,
+        secondaryTextColor: this.currentTheme.colors.textSecondary,
         primaryColor: this.currentTheme.colors.primary,
         titleText: '新建文件',
         confirmText: '创建',
@@ -2073,7 +2079,9 @@ struct CodeEditor {
     this.renameDialogController = new CustomDialogController({
       builder: NewFileDialog({
         bgColor: this.currentTheme.colors.surface,
+        inputBgColor: this.currentTheme.colors.background,
         textColor: this.currentTheme.colors.text,
+        secondaryTextColor: this.currentTheme.colors.textSecondary,
         primaryColor: this.currentTheme.colors.primary,
         titleText: '重命名',
         confirmText: '保存',

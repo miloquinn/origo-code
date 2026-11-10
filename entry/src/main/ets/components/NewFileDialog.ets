@@ -8,7 +8,9 @@ export struct NewFileDialog {
   controller: CustomDialogController;
   @State fileName: string = '';
   @Prop bgColor: ResourceColor = '#2D2D30';
+  @Prop inputBgColor: ResourceColor = '#1E1E1E';
   @Prop textColor: ResourceColor = '#FFFFFF';
+  @Prop secondaryTextColor: ResourceColor = '#A0A0A0';
   @Prop primaryColor: ResourceColor = '#667eea';
   @Prop titleText: string = '新建文件';
   @Prop confirmText: string = '创建';
@@ -35,17 +37,17 @@ export struct NewFileDialog {
       Column({ space: 8 }) {
         Text('文件名')
           .fontSize(14)
-          .fontColor(this.textColor)
-          .opacity(0.7)
+          .fontColor(this.secondaryTextColor)
           .width('100%')
         
         TextInput({ placeholder: this.placeholderText, text: this.fileName })
           .width('100%')
           .height(40)
           .fontSize(14)
-          .backgroundColor('#1E1E1E')
+          .backgroundColor(this.inputBgColor)
           .fontColor(this.textColor)
-          .placeholderColor(this.textColor)
+          .placeholderColor(this.secondaryTextColor)
+          .caretColor(this.primaryColor)
           .onChange((value: string) => {
             this.fileName = value;
           })
@@ -61,7 +63,7 @@ export struct NewFileDialog {
           .layoutWeight(1)
           .height(40)
           .fontSize(14)
-          .backgroundColor('#3E3E42')
+          .backgroundColor(this.inputBgColor)
           .fontColor(this.textColor)
           .stateEffect(true)
           .onClick(() => {
