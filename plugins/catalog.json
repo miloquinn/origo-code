@@ -1,6 +1,6 @@
 {
   "formatVersion": 1,
-  "updatedAt": "2026-12-09T06:35:46Z",
+  "updatedAt": "2026-12-09T06:42:48Z",
   "plugins": [
     {
       "id": "community.c-wasm",
