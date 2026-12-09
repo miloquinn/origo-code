@@ -30,6 +30,21 @@ struct Changelog {
   private themeService: ThemeService = ThemeService.getInstance();
   private releases: ReleaseNote[] = [
     {
+      version: '4.2.0',
+      date: '2026-12-09',
+      highlight: '在线插件市场与核心编辑升级',
+      items: [
+        '新增在线插件市场，支持从 GitHub 开源目录获取、校验 SHA-256 并一键安装或升级插件',
+        '内置 JSON 工具与代码统计官方插件包，C/C++ 工具链插件支持在线一键获取',
+        '编辑器支持查找高亮与点击跳转定位、状态栏实时行列号、自动缩进、自动括号配对与自动换行',
+        '支持跨标签与格式化后的文档撤销/重做历史，以及未保存草稿会话持久化恢复',
+        '移动端新增常用编码符号快捷工具条，支持一键撤销、重做与常用符号输入',
+        '工作区支持多级目录展开、新建文件夹及长按目录操作，支持系统传入文件打开',
+        '恢复 Markdown 实时排版预览（宽屏分栏 / 手机弹出预览）',
+        '设置与帮助页集成开源仓库地址（github.com/miloquinn/origo-code）与反馈入口'
+      ]
+    },
+    {
       version: '4.1.0',
       date: '2026-10-11',
       highlight: '原生鸿蒙工作区',

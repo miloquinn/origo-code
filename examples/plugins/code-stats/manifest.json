@@ -1,0 +1,19 @@
+{
+  "formatVersion": 1,
+  "apiVersion": 1,
+  "runtime": "worker-js",
+  "id": "origo.code-stats",
+  "name": "代码统计分析",
+  "publisher": "Origo 官方插件",
+  "version": "1.0.0",
+  "description": "统计当前文档总行数、非空行、字符数、词数与 TODO/FIXME 标记，输出至控制台。",
+  "main": "main.js",
+  "capabilities": ["commands", "documents.read"],
+  "contributes": {
+    "commands": [
+      { "id": "origo.code-stats.analyze", "title": "统计文档信息" }
+    ],
+    "languages": [],
+    "runners": []
+  }
+}

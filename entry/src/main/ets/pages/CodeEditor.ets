@@ -31,18 +31,12 @@ import { LanguageRegistryService } from '../services/LanguageRegistryService';
 import { FileTab } from '../models/FileTabModel';
 import { WorkspaceSearchResult } from '../models/WorkspaceSearchModel';
 import { CodeTemplate, CodeTemplateData } from '../models/CodeTemplateModel';
-import { IconButton } from '../components/IconButton';
-import { TabBar } from '../components/TabBar';
-import { FileBrowser } from '../components/FileBrowser';
 import { NewFileDialog } from '../components/NewFileDialog';
 import { TemplateDialog } from '../components/TemplateDialog';
-import { DrawerPanel } from '../components/DrawerPanel';
-import { MobileMenu } from '../components/MobileMenu';
-import { BottomSheet } from '../components/BottomSheet';
-import { TabManagerPanel } from '../components/TabManagerPanel';
-import { ConsolePanel } from '../components/ConsolePanel';
 import { LetterDialog } from '../components/LetterDialog';
 import { ResponsiveLayout, EditorState, EditorCallbacks } from '../components/layouts/ResponsiveLayout';
+import { EditorControllerBridge, SearchMatchSpan } from '../components/CodeEditorView';
+import { DraftSessionService, DraftTabEntry, DraftSessionSnapshot } from '../services/DraftSessionService';
 import webview from '@ohos.web.webview';
 
 interface WindowBackgroundSetter {
@@ -115,6 +109,8 @@ struct CodeEditor {
   @State isModified: boolean = false;
   @State language: string = 'text';
   @State lineCount: number = 1;
+  @State cursorLine: number = 1;
+  @State cursorColumn: number = 1;
   
   // UI 状态
   @State currentTheme: Theme = ThemeService.getInstance().getCurrentTheme();
@@ -123,6 +119,8 @@ struct CodeEditor {
   @State fontSize: number = 14; // 字体大小
   @State lineHeight: number = 22; // 行高
   @State showLineNumbers: boolean = true; // 是否显示行号
+  @State wordWrap: boolean = false;
+  @State showMarkdownPreview: boolean = false;
   @State workspacePath: string = '';
   
   // 搜索替换状态
@@ -130,6 +128,7 @@ struct CodeEditor {
   @State searchText: string = '';
   @State replaceText: string = '';
   @State searchResults: number[] = []; // 匹配的位置
+  @State searchMatchSpans: SearchMatchSpan[] = [];
   @State currentSearchIndex: number = -1;
   
   // 键盘状态
@@ -226,6 +225,10 @@ struct CodeEditor {
   private extensionHost?: ExtensionHost;
   private pluginStore: PluginStore = PluginStore.getInstance();
   private pluginArtifacts: PluginArtifactsService = PluginArtifactsService.getInstance();
+  private draftService: DraftSessionService = DraftSessionService.getInstance();
+  private editorBridge: EditorControllerBridge = new EditorControllerBridge();
+  private targetDirForNewEntry: string = '';
+  private newFolderDialogController?: CustomDialogController;
   private importedExtensionIds: string[] = [];
   private removePluginListener?: () => void;
   @State extensionCommands: CommandDescriptor[] = [];
@@ -236,6 +239,7 @@ struct CodeEditor {
     // 初始化文件管理器（异步）
     if (this.context) {
       try {
+        this.draftService.init(this.context);
         this.pluginStore.init(this.context);
         this.pluginArtifacts.init(this.context);
       } catch (error) { this.showToast('读取插件失败：' + String(error)); }
@@ -250,8 +254,10 @@ struct CodeEditor {
     this.removePluginListener?.();
     this.removePluginListener = this.pluginStore.subscribe(() => this.refreshPluginContributions());
 
+    this.restoreDraftSession();
     this.handlePendingOpenFile();
     this.handlePendingTemplate();
+    this.handlePendingWantUri();
     
     // 创建默认标签
     if (this.tabs.length === 0) {
@@ -300,6 +306,7 @@ struct CodeEditor {
       const storedLineHeight = store.getSync('lineHeight', this.fontSize + 8) as number;
       this.lineHeight = Math.max(this.fontSize + 4, storedLineHeight);
       this.showLineNumbers = store.getSync('showLineNumbers', true) as boolean;
+      this.wordWrap = store.getSync('wordWrap', false) as boolean;
     } catch (e) {
       console.error('加载字体大小失败:', JSON.stringify(e));
     }
@@ -350,6 +357,7 @@ struct CodeEditor {
   }
 
   aboutToDisappear() {
+    this.saveDraftSession(true);
     this.removePluginListener?.();
     this.removePluginListener = undefined;
     this.importedExtensionIds = [];
@@ -371,6 +379,7 @@ struct CodeEditor {
     // 处理待打开的文件和模板
     this.handlePendingOpenFile();
     this.handlePendingTemplate();
+    this.handlePendingWantUri();
   }
 
   /**
@@ -484,32 +493,7 @@ struct CodeEditor {
         return;
       }
       
-      const fileUri = result[0];
-      
-      // 读取文件内容
-      const file = fileIo.openSync(fileUri, fileIo.OpenMode.READ_ONLY);
-      const stat = fileIo.statSync(file.fd);
-      const arrayBuffer = new ArrayBuffer(stat.size);
-      const readLen = fileIo.readSync(file.fd, arrayBuffer);
-      fileIo.closeSync(file);
-
-      // 转换为字符串
-      const textDecoder = util.TextDecoder.create('utf-8', { ignoreBOM: true });
-      const fileContent = textDecoder.decodeToString(new Uint8Array(arrayBuffer.slice(0, readLen)));
-
-      // 从 URI 提取文件名
-      const extractedFileName = this.extractFileName(fileUri);
-      
-      // 更新编辑器状态
-      this.content = fileContent;
-      this.fileName = extractedFileName;
-      this.filePath = fileUri;
-      this.isModified = false;
-      this.language = this.getLanguageFromFileName(extractedFileName);
-      this.lineCount = fileContent.split('\n').length;
-      this.addRecentFile(fileUri, extractedFileName);
-
-      this.showToast('文件已打开');
+      await this.openExternalUriInTab(result[0]);
     } catch (err) {
       const error = err as Error;
       console.error('打开文件失败:', error.message);
@@ -528,15 +512,21 @@ struct CodeEditor {
       }
 
       const documentPicker = new picker.DocumentViewPicker(this.context);
-      const result = await documentPicker.select({
-        maxSelectNumber: 1
-      });
+      let result: string[] = [];
+      try {
+        result = await documentPicker.select({
+          selectMode: picker.DocumentSelectMode.FOLDER,
+          maxSelectNumber: 1
+        });
+      } catch (_) {
+        result = await documentPicker.select({ maxSelectNumber: 1 });
+      }
 
       if (!result || result.length === 0) {
         return;
       }
 
-      let targetPath = result[0];
+      let targetPath = this.fileManager.resolveUriToPath(result[0]);
       try {
         const stat = fileIo.statSync(targetPath);
         if (!stat.isDirectory()) {
@@ -554,6 +544,7 @@ struct CodeEditor {
       this.fileManager.setWorkspaceDir(targetPath);
       this.workspacePath = this.fileManager.getWorkspacePath();
       this.loadInternalFiles();
+      this.saveDraftSession();
       this.showToast('已打开工作区');
     } catch (err) {
       const error = err as Error;
@@ -803,6 +794,7 @@ struct CodeEditor {
       newContent.split('\n').length;
     // 保存到当前标签
     this.saveCurrentTabState();
+    this.saveDraftSession();
   }
 
   private initializeExtensions(): void {
@@ -972,6 +964,8 @@ struct CodeEditor {
       isModified: this.isModified,
       language: this.language,
       lineCount: this.lineCount,
+      cursorLine: this.cursorLine,
+      cursorColumn: this.cursorColumn,
       filePath: this.filePath,
 
       // UI 状态
@@ -980,10 +974,13 @@ struct CodeEditor {
       searchText: this.searchText,
       replaceText: this.replaceText,
       searchResults: this.searchResults,
+      searchMatchSpans: this.searchMatchSpans,
       currentSearchIndex: this.currentSearchIndex,
       fontSize: this.fontSize,
       lineHeight: this.lineHeight,
       showLineNumbers: this.showLineNumbers,
+      wordWrap: this.wordWrap,
+      showMarkdownPreview: this.showMarkdownPreview,
 
       // 避让区高度
       topRectHeight: this.topRectHeight,
@@ -1001,6 +998,15 @@ struct CodeEditor {
       },
       onNewFile: (): void => {
         this.createInternalFile();
+      },
+      onNewFolder: (): void => {
+        this.createInternalFolder();
+      },
+      onCreateFileInDir: (dirPath: string): void => {
+        this.createInternalFile(dirPath);
+      },
+      onCreateFolderInDir: (dirPath: string): void => {
+        this.createInternalFolder(dirPath);
       },
       onRenameFile: (file: FileItem): void => {
         this.renameInternalFile(file);
@@ -1134,11 +1140,29 @@ struct CodeEditor {
       onCloseSearchBar: (): void => {
         this.showSearchBar = false;
         this.searchResults = [];
+        this.searchMatchSpans = [];
+        this.currentSearchIndex = -1;
       },
 
       // 编辑器操作
       onContentChange: (content: string): void => {
         this.onContentChange(content);
+      },
+      onCursorChange: (line: number, column: number): void => {
+        this.cursorLine = line;
+        this.cursorColumn = column;
+      },
+      onUndo: (): void => {
+        if (!this.editorBridge.undo()) { this.showToast('没有可撤销的更改'); }
+      },
+      onRedo: (): void => {
+        if (!this.editorBridge.redo()) { this.showToast('没有可重做的更改'); }
+      },
+      onInsertSnippet: (snippet: string, caretDelta: number): void => {
+        this.editorBridge.insertText(snippet, caretDelta);
+      },
+      onToggleMarkdownPreview: (): void => {
+        this.showMarkdownPreview = !this.showMarkdownPreview;
       },
 
       // 控制台操作
@@ -1179,7 +1203,8 @@ struct CodeEditor {
       ResponsiveLayout({
         callbacks: this.buildEditorCallbacks(),
         state: this.buildEditorState(),
-        webController: this.webController
+        webController: this.webController,
+        editorBridge: this.editorBridge
       })
     }
     .width('100%')
@@ -1445,11 +1470,19 @@ struct CodeEditor {
       this.showSearchBar = true;
 
       const matches = this.searchService.search(this.content, this.searchText, this.getSearchOptions());
-      this.searchResults = this.searchMatchesToOffsets(matches);
+      this.searchMatchSpans = this.searchMatchesToSpans(matches);
+      this.searchResults = this.searchMatchSpans.map((span: SearchMatchSpan) => span.start);
       const targetIndex = matches.findIndex((match: SearchResult) =>
         match.line === result.line && match.column === result.column
       );
       this.currentSearchIndex = targetIndex >= 0 ? targetIndex : (this.searchResults.length > 0 ? 0 : -1);
+    } else {
+      const targetOffset = this.positionToOffset(result.line, result.column);
+      setTimeout(() => { this.editorBridge.jumpToOffset(targetOffset, 0); }, 60);
+    }
+    if (this.currentSearchIndex >= 0) {
+      const jumpIndex = this.currentSearchIndex;
+      setTimeout(() => { this.jumpToSearchMatch(jumpIndex); }, 60);
     }
     this.showWorkspaceSearchPanel = false;
     this.showToast(`已打开 ${result.fileName}:${result.line}`);
@@ -1480,15 +1513,18 @@ struct CodeEditor {
   private performSearch() {
     if (!this.searchText) {
       this.searchResults = [];
+      this.searchMatchSpans = [];
       this.currentSearchIndex = -1;
       return;
     }
 
     const matches = this.searchService.search(this.content, this.searchText, this.getSearchOptions());
-    this.searchResults = this.searchMatchesToOffsets(matches);
+    this.searchMatchSpans = this.searchMatchesToSpans(matches);
+    this.searchResults = this.searchMatchSpans.map((span: SearchMatchSpan) => span.start);
     this.currentSearchIndex = this.searchResults.length > 0 ? 0 : -1;
 
     if (this.searchResults.length > 0) {
+      this.jumpToSearchMatch(this.currentSearchIndex);
       this.showToast(`找到 ${this.searchResults.length} 个匹配项`);
     } else {
       this.showToast('未找到匹配项');
@@ -1501,6 +1537,7 @@ struct CodeEditor {
   private nextSearchResult() {
     if (this.searchResults.length === 0) return;
     this.currentSearchIndex = (this.currentSearchIndex + 1) % this.searchResults.length;
+    this.jumpToSearchMatch(this.currentSearchIndex);
   }
   
   /**
@@ -1509,6 +1546,20 @@ struct CodeEditor {
   private prevSearchResult() {
     if (this.searchResults.length === 0) return;
     this.currentSearchIndex = (this.currentSearchIndex - 1 + this.searchResults.length) % this.searchResults.length;
+    this.jumpToSearchMatch(this.currentSearchIndex);
+  }
+
+  private jumpToSearchMatch(index: number): void {
+    if (index < 0 || index >= this.searchMatchSpans.length) { return; }
+    const span = this.searchMatchSpans[index];
+    this.editorBridge.jumpToOffset(span.start, span.end - span.start);
+  }
+
+  private searchMatchesToSpans(results: SearchResult[]): SearchMatchSpan[] {
+    return results.map((result: SearchResult): SearchMatchSpan => {
+      const start = this.positionToOffset(result.line, result.column);
+      return { start, end: start + Math.max(1, result.length) };
+    });
   }
   
   /**
@@ -1759,6 +1810,7 @@ struct CodeEditor {
     );
     this.tabs = [...this.tabs, newTab];
     this.switchToTab(newTab.id);
+    this.saveDraftSession();
   }
 
   /**
@@ -1779,6 +1831,9 @@ struct CodeEditor {
       this.isModified = tab.isModified;
       this.language = tab.language;
       this.lineCount = tab.content.split('\n').length;
+      this.cursorLine = 1;
+      this.cursorColumn = 1;
+      this.saveDraftSession();
     }
   }
 
@@ -1843,6 +1898,7 @@ struct CodeEditor {
         this.createNewTab();
       }
     }
+    this.saveDraftSession();
   }
 
   /**
@@ -2021,7 +2077,8 @@ struct CodeEditor {
   /**
    * 创建新的内部文件
    */
-  private createInternalFile() {
+  private createInternalFile(parentDir?: string) {
+    this.targetDirForNewEntry = parentDir || '';
     // 重新创建对话框控制器以使用最新的主题
     this.newFileDialogController = new CustomDialogController({
       builder: NewFileDialog({
@@ -2046,12 +2103,50 @@ struct CodeEditor {
     this.newFileDialogController.open();
   }
 
+  private createInternalFolder(parentDir?: string) {
+    this.targetDirForNewEntry = parentDir || '';
+    this.newFolderDialogController = new CustomDialogController({
+      builder: NewFileDialog({
+        bgColor: this.currentTheme.colors.surface,
+        inputBgColor: this.currentTheme.colors.background,
+        textColor: this.currentTheme.colors.text,
+        secondaryTextColor: this.currentTheme.colors.textSecondary,
+        primaryColor: this.currentTheme.colors.primary,
+        titleText: '新建文件夹',
+        confirmText: '创建',
+        initialName: '',
+        placeholderText: '例如: utils',
+        onConfirm: (folderName: string) => {
+          this.handleCreateFolder(folderName);
+        }
+      }),
+      autoCancel: true,
+      alignment: DialogAlignment.Center,
+      customStyle: true
+    });
+    this.newFolderDialogController.open();
+  }
+
+  private handleCreateFolder(folderName: string) {
+    try {
+      this.fileManager.createDirectory(folderName, this.targetDirForNewEntry || undefined);
+      this.targetDirForNewEntry = '';
+      this.loadInternalFiles();
+      this.showToast('文件夹已创建');
+    } catch (e) {
+      this.targetDirForNewEntry = '';
+      this.showToast(e instanceof Error ? e.message : '创建文件夹失败');
+    }
+  }
+
   /**
    * 处理创建文件
    */
   private handleCreateFile(fileName: string) {
     try {
-      const filePath = this.fileManager.createFile(fileName, '');
+      const targetDir = this.targetDirForNewEntry || this.fileManager.getCodesDir();
+      this.targetDirForNewEntry = '';
+      const filePath = this.fileManager.createFileInDir(targetDir, fileName, '');
       this.loadInternalFiles();
       
       // 打开新创建的文件
@@ -2066,8 +2161,107 @@ struct CodeEditor {
       
       this.showToast('文件已创建');
     } catch (e) {
+      this.targetDirForNewEntry = '';
       this.showToast('创建文件失败');
       console.error('创建文件失败:', JSON.stringify(e));
+    }
+  }
+
+  private async openExternalUriInTab(fileUri: string): Promise<void> {
+    if (!fileUri) { return; }
+    const existingTab = this.tabs.find(t => t.filePath === fileUri);
+    if (existingTab) {
+      this.switchToTab(existingTab.id);
+      return;
+    }
+    const file = fileIo.openSync(fileUri, fileIo.OpenMode.READ_ONLY);
+    const stat = fileIo.statSync(file.fd);
+    const arrayBuffer = new ArrayBuffer(stat.size);
+    const readLen = fileIo.readSync(file.fd, arrayBuffer);
+    fileIo.closeSync(file);
+
+    const textDecoder = util.TextDecoder.create('utf-8', { ignoreBOM: true });
+    const fileContent = textDecoder.decodeToString(new Uint8Array(arrayBuffer.slice(0, readLen)));
+    const extractedFileName = this.extractFileName(fileUri);
+    const language = this.getLanguageFromFileName(extractedFileName);
+
+    const newTab = new FileTab(FileTab.generateId(), extractedFileName, fileUri, fileContent, language);
+    this.tabs = [...this.tabs, newTab];
+    this.switchToTab(newTab.id);
+    this.addRecentFile(fileUri, extractedFileName);
+    this.showToast('文件已打开');
+  }
+
+  private async handlePendingWantUri(): Promise<void> {
+    const pending = AppStorage.get<string>('pendingWantUri') || '';
+    if (!pending) { return; }
+    AppStorage.setOrCreate('pendingWantUri', '');
+    try {
+      if (pending.startsWith('file://') || pending.startsWith('/')) {
+        const resolved = this.fileManager.resolveUriToPath(pending);
+        if (resolved && this.fileManager.fileExists(resolved)) {
+          this.openFileFromPath(resolved);
+          return;
+        }
+        await this.openExternalUriInTab(pending);
+      }
+    } catch (e) {
+      console.error('打开外部传入文件失败:', JSON.stringify(e));
+    }
+  }
+
+  private restoreDraftSession(): void {
+    const snapshot = this.draftService.load();
+    if (!snapshot || snapshot.tabs.length === 0) { return; }
+    if (snapshot.workspacePath && this.fileManager.fileExists(snapshot.workspacePath)) {
+      this.fileManager.setWorkspaceDir(snapshot.workspacePath);
+      this.workspacePath = this.fileManager.getWorkspacePath();
+      this.loadInternalFiles();
+    }
+    const restoredTabs: FileTab[] = snapshot.tabs
+      .filter((entry: DraftTabEntry) => {
+        if (entry.isModified || !entry.filePath) { return true; }
+        if (entry.filePath.startsWith(this.fileManager.getCodesDir())) {
+          return this.fileManager.fileExists(entry.filePath);
+        }
+        return true;
+      })
+      .map((entry: DraftTabEntry): FileTab => {
+        const tab = new FileTab(entry.id, entry.fileName, entry.filePath, entry.content, entry.language);
+        tab.isModified = entry.isModified;
+        return tab;
+      });
+    if (restoredTabs.length === 0) { return; }
+    this.tabs = restoredTabs;
+    const target = restoredTabs.find((t: FileTab) => t.id === snapshot.activeTabId) || restoredTabs[0];
+    this.currentTabId = target.id;
+    this.content = target.content;
+    this.fileName = target.fileName;
+    this.filePath = target.filePath;
+    this.isModified = target.isModified;
+    this.language = target.language;
+    this.lineCount = target.content.split('\n').length;
+  }
+
+  private saveDraftSession(immediate: boolean = false): void {
+    this.saveCurrentTabState();
+    const snapshot: DraftSessionSnapshot = {
+      version: 1,
+      activeTabId: this.currentTabId,
+      workspacePath: this.fileManager.getCodesDir(),
+      tabs: this.tabs.map((tab: FileTab): DraftTabEntry => ({
+        id: tab.id,
+        fileName: tab.fileName,
+        filePath: tab.filePath,
+        language: tab.language,
+        content: tab.content,
+        isModified: tab.isModified
+      }))
+    };
+    if (immediate) {
+      this.draftService.save(snapshot);
+    } else {
+      this.draftService.scheduleSave(snapshot, 1000);
     }
   }
 
@@ -2168,11 +2362,11 @@ struct CodeEditor {
           this.fileManager.deleteFile(file.path);
           this.loadInternalFiles();
           
-          // 如果文件在标签中打开，关闭标签
-          const tab = this.tabs.find(t => t.filePath === file.path);
-          if (tab) {
-            this.closeTab(tab.id);
-          }
+          // 如果文件或目录下的文件在标签中打开，移除对应标签
+          const affected = this.tabs.filter(t =>
+            t.filePath === file.path || (file.isDirectory && t.filePath.startsWith(file.path + '/'))
+          );
+          affected.forEach((tab: FileTab) => { this.removeTab(tab.id); });
           
           this.showToast('文件已删除');
         } catch (e) {

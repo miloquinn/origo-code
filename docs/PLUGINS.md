@@ -1,6 +1,6 @@
 # 可安装插件 API v1
 
-元代码 4.1.0 提供自有 .origo-plugin 包标准。用户从“更多 → 插件管理”或设置进入管理页，通过系统文件选择器导入，也可以选择内部工作区中的插件包。校验完成后预览发布者、版本和能力，用户点击安装才激活。相同 ID 的包可以明确替换；管理页支持启用、停用和卸载，重启保留安装状态。当前支持本地导入，在线目录和下载尚未实现。
+元代码 4.2.0 提供自有 `.origo-plugin` 包标准与**在线插件市场**。用户从“更多 → 插件管理”或设置进入管理页，既可以从开源插件目录一键下载（流式接收后严格核验字节大小与 SHA-256，再进入安装前权限预览），也可以通过系统文件选择器导入本地 `.origo-plugin` 包或选择内部工作区中的插件包。校验完成后预览发布者、版本和能力，用户点击安装才激活。相同 ID 的包可以明确替换；管理页支持启用、停用和卸载，重启保留安装状态。
 
 这不是 VSIX 兼容层。作者编写 JavaScript，并可携带 WebAssembly 工具链。运行环境为经典 Web Worker，不提供 Node.js、原生动态库、DOM、系统进程、网络、工作区遍历或原生控制器。调用者通过下面的 SDK 传递文档快照、运行输入和编译产物。
 
@@ -123,6 +123,17 @@ python scripts/build-c-plugin.py
 生成 build/plugins/community.c-wasm-1.1.0.origo-plugin，约 29 MB。这个开发步骤需要联网取得固定资产；安装后的编译运行完全在设备本地进行。C / C++ 插件单独分发，基础 HAP 不包含该工具链。同 ID 可以替换安装旧版本，新增 C++ 运行器。
 
 示例支持 GNU C17 / GNU C++20 单文件程序、C / C++ 标准库、运行参数和标准输入。运行实际编译并执行程序；构建实际生成 WASI Preview 1 .wasm 文件，在“更多 → 导出编译产物”选择系统文件位置保存。产物需要 WASI Preview 1 运行器，浏览器不能直接当普通网页模块启动。当前不提供多源文件工程、第三方 C / C++ 库、原生可执行文件或 HarmonyOS HAP 打包；其他作者可以根据同一 runner/artifacts 协议携带自己的工具链。
+
+## 在线插件目录协议（4.2.0）
+
+在线插件市场从开源仓库 `plugins/catalog.json` 拉取静态目录（优先通过 jsDelivr CDN，失败回退 GitHub Raw，离线时可读取本地缓存 `catalog-cache.json`）。每条目录项固定声明：
+
+- `id`、`name`、`publisher`、`version`、`description`、`category`、`apiVersion` (`1`)
+- `bytes` 与 64 位小写 `sha256`（客户端流式下载完成并逐字节核验一致性后，才交由 `PluginStore.prepare()` 解包与权限预览）
+- `downloadUrls`（必须为 `https://` 直链）
+- `capabilities` 与 `languages`
+
+维护者可执行 `python3 scripts/build-plugin-catalog.py` 一键打包 `examples/plugins/*` 并刷新 `plugins/catalog.json` 的精确大小与 SHA-256。
 
 ## 生命周期、限制与验证
 

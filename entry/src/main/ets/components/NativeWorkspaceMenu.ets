@@ -5,6 +5,7 @@ export class WorkspaceMenuParams {
   extensionCommands: CommandDescriptor[];
   textColor: string;
   showFileBrowser: boolean;
+  showMarkdownPreview: boolean;
   callbacks: EditorCallbacks;
   compact: boolean;
 
@@ -12,6 +13,7 @@ export class WorkspaceMenuParams {
     this.extensionCommands = state.extensionCommands;
     this.textColor = state.currentTheme.colors.text;
     this.showFileBrowser = state.showFileBrowser;
+    this.showMarkdownPreview = state.showMarkdownPreview;
     this.callbacks = callbacks;
     this.compact = compact;
   }
@@ -50,6 +52,8 @@ struct NativeWorkspaceActionsMenu {
       }
       MenuItem({ content: '查找与替换' }).onClick(() => this.params.callbacks.onToggleSearchBar())
       MenuItem({ content: '项目搜索' }).onClick(() => this.params.callbacks.onToggleWorkspaceSearchPanel())
+      MenuItem({ content: this.params.showMarkdownPreview ? '关闭 Markdown 预览' : 'Markdown 预览' })
+        .onClick(() => this.params.callbacks.onToggleMarkdownPreview())
       MenuItem({ content: '格式化代码' }).onClick(() => this.params.callbacks.onFormatCode())
       MenuItem({ content: '扩展命令', builder: this.extensionMenu })
       MenuItem({ content: '插件管理' }).onClick(() => this.params.callbacks.onOpenPlugins())

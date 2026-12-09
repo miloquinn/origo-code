@@ -9,6 +9,7 @@ import { WorkspaceSearchResult } from '../../models/WorkspaceSearchModel';
 import webview from '@ohos.web.webview';
 import { NativeWorkspace } from './NativeWorkspace';
 import { CommandDescriptor } from '../../core/extensions/CommandRegistry';
+import { EditorControllerBridge, SearchMatchSpan } from '../CodeEditorView';
 
 // 编辑器状态接口
 export interface EditorState {
@@ -53,6 +54,8 @@ export interface EditorState {
   isModified: boolean;
   language: string;
   lineCount: number;
+  cursorLine: number;
+  cursorColumn: number;
   filePath: string;
 
   // UI 状态
@@ -61,10 +64,13 @@ export interface EditorState {
   searchText: string;
   replaceText: string;
   searchResults: number[];
+  searchMatchSpans: SearchMatchSpan[];
   currentSearchIndex: number;
   fontSize: number;
   lineHeight: number;
   showLineNumbers: boolean;
+  wordWrap: boolean;
+  showMarkdownPreview: boolean;
 
   // 避让区高度
   topRectHeight: number;
@@ -78,6 +84,9 @@ export interface EditorCallbacks {
   // 文件操作
   onFileClick: (file: FileItem) => void;
   onNewFile: () => void;
+  onNewFolder: () => void;
+  onCreateFileInDir: (dirPath: string) => void;
+  onCreateFolderInDir: (dirPath: string) => void;
   onRenameFile: (file: FileItem) => void;
   onDeleteFile: (file: FileItem) => void;
 
@@ -126,6 +135,11 @@ export interface EditorCallbacks {
 
   // 编辑器操作
   onContentChange: (content: string) => void;
+  onCursorChange: (line: number, column: number) => void;
+  onUndo: () => void;
+  onRedo: () => void;
+  onInsertSnippet: (text: string, caretDelta: number) => void;
+  onToggleMarkdownPreview: () => void;
 
   // 控制台操作
   onToggleConsole: () => void;
@@ -152,6 +166,7 @@ export struct ResponsiveLayout {
   @Prop callbacks: EditorCallbacks;
   // Native controllers are identities; copying them through @Prop invalidates the binding.
   webController: webview.WebviewController = new webview.WebviewController();
+  editorBridge: EditorControllerBridge = new EditorControllerBridge();
 
   build() {
     Column() {
@@ -159,6 +174,7 @@ export struct ResponsiveLayout {
         state: this.state,
         callbacks: this.callbacks,
         webController: this.webController,
+        editorBridge: this.editorBridge,
         compact: this.compact,
         windowWidth: this.windowWidth
       })

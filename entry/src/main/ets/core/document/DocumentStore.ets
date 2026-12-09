@@ -1,4 +1,5 @@
 import { TextDocument } from './TextDocument';
+import { DocumentHistory } from './DocumentHistory';
 import { HighlightSession, HighlightUpdate } from '../languages/HighlightSession';
 import { LanguageService } from '../languages/LanguageService';
 import { LanguageProvider } from '../languages/LanguageDefinition';
@@ -13,6 +14,7 @@ export interface HighlightSnapshot {
 export class DocumentSession {
   readonly document: TextDocument;
   readonly highlight: HighlightSession;
+  readonly history: DocumentHistory;
   private cachedVersion: number = 0;
   private provider: LanguageProvider;
   private cachedSnapshot: HighlightSnapshot;
@@ -21,6 +23,7 @@ export class DocumentSession {
     this.document = new TextDocument(uri, languageId, text);
     this.provider = LanguageService.getInstance().getProvider(languageId);
     this.highlight = new HighlightSession(this.provider);
+    this.history = new DocumentHistory(text, 0);
     this.cachedSnapshot = { generation: 0, fromVersion: 0, version: 0,
       update: { firstLine: 0, endLine: 0, analyzedLines: 0 } };
   }

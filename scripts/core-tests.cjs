@@ -25,7 +25,9 @@ require.extensions['.ets'] = (module, filename) => {
 };
 const root = path.resolve(__dirname, '../entry/src/main/ets');
 const { TextDocument } = require(path.join(root, 'core/document/TextDocument.ets'));
+const { DocumentHistory } = require(path.join(root, 'core/document/DocumentHistory.ets'));
 const { DocumentStore } = require(path.join(root, 'core/document/DocumentStore.ets'));
+const { computeAutoIndent, computeAutoPair, offsetToLineColumn, lineColumnToOffset } = require(path.join(root, 'services/EditorEditingHelper.ets'));
 const { HighlightSession } = require(path.join(root, 'core/languages/HighlightSession.ets'));
 const { GrammarLanguageProvider } = require(path.join(root, 'core/languages/LanguageDefinition.ets'));
 const { LanguageService } = require(path.join(root, 'core/languages/LanguageService.ets'));
@@ -263,6 +265,32 @@ test('an asynchronous extension edit cannot overwrite newer user typing', async 
   await assert.rejects(execution, /version conflict/);
   assert.equal(target.session.document.getText(),'abcnew');
   target.host.dispose();
+});
+test('document history coalesces typing, supports cross-tab persistence and undo/redo', () => {
+  const history = new DocumentHistory('a', 1, 50, 600);
+  history.record('ab', 2, 'typing', 1000);
+  history.record('abc', 3, 'typing', 1200);
+  history.record('abc\n  ', 6, '', 1300);
+  const s1 = history.undo();
+  assert.deepEqual(s1, { text: 'abc', caret: 3 });
+  const s2 = history.undo();
+  assert.deepEqual(s2, { text: 'a', caret: 1 });
+  assert.equal(history.undo(), undefined);
+  assert.deepEqual(history.redo(), { text: 'abc', caret: 3 });
+  const docSession = store.open('tab-history-1', 'javascript', 'x');
+  docSession.history.record('xy', 2);
+  assert.equal(store.open('tab-history-1', 'javascript', 'xy').history.undo().text, 'x');
+  store.close('tab-history-1');
+});
+test('editing helper computes auto-indent, auto-pair and line/column offsets', () => {
+  assert.equal(computeAutoIndent('  if (ok) {\n', 11), '    ');
+  assert.equal(computeAutoIndent('    const a = 1;\n', 16), '    ');
+  assert.equal(computeAutoPair('call(', 4, '(').closing, ')');
+  assert.equal(computeAutoPair('call(x', 4, '('), undefined);
+  assert.equal(computeAutoPair("it'", 2, "'"), undefined);
+  const pos = offsetToLineColumn('alpha\nbeta\ngamma', 8);
+  assert.deepEqual(pos, { line: 2, column: 3 });
+  assert.equal(lineColumnToOffset('alpha\nbeta\ngamma', 2, 3), 8);
 });
 
 (async () => {

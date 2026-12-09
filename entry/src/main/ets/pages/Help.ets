@@ -4,7 +4,10 @@
  */
 import { NativePage } from '../components/NativePage';
 import { router } from '@kit.ArkUI';
+import { common } from '@kit.AbilityKit';
+import pasteboard from '@ohos.pasteboard';
 import { ThemeService, Theme } from '../services/ThemeService';
+import { GITHUB_REPO_URL, GITHUB_REPO_LABEL, openExternalUrl } from '../common/AppLinks';
 
 @Entry
 @Component
@@ -56,6 +59,7 @@ struct Help {
             this.buildShortcuts()
             this.buildGestures()
             this.buildTips()
+            this.buildOpenSource()
           }
           .width('100%')
           .padding(16)
@@ -185,6 +189,57 @@ struct Help {
       })
     }
     .width('100%')
+  }
+
+  @Builder
+  buildOpenSource() {
+    Column() {
+      this.buildSectionTitle('开源仓库')
+      Column({ space: 10 }) {
+        Text('origo-code（元代码）基于 MIT 协议开源，欢迎浏览源码、提交 Issue 或贡献插件。')
+          .fontSize(13)
+          .fontColor(this.currentTheme.colors.textSecondary)
+          .width('100%')
+        Text(GITHUB_REPO_LABEL)
+          .fontSize(14)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.currentTheme.colors.primary)
+          .width('100%')
+        Row({ space: 10 }) {
+          Button('在浏览器打开')
+            .height(36)
+            .fontSize(13)
+            .onClick(() => {
+              const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+              openExternalUrl(ctx, GITHUB_REPO_URL).then((ok: boolean) => {
+                if (!ok) { this.copyRepoUrl(); }
+              });
+            })
+          Button('复制链接')
+            .height(36)
+            .fontSize(13)
+            .fontColor(this.currentTheme.colors.text)
+            .backgroundColor(this.currentTheme.colors.background)
+            .onClick(() => { this.copyRepoUrl(); })
+        }.width('100%')
+      }
+      .width('100%')
+      .padding(14)
+      .backgroundColor(this.currentTheme.colors.surface)
+      .borderRadius(16)
+      .border({ width: 1, color: `${this.currentTheme.colors.border}60` })
+    }
+    .width('100%')
+  }
+
+  private copyRepoUrl(): void {
+    try {
+      const pasteboardInstance = pasteboard.getSystemPasteboard();
+      const pasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, GITHUB_REPO_URL);
+      pasteboardInstance.setData(pasteData).then(() => {
+        this.getUIContext().getPromptAction().showToast({ message: 'GitHub 地址已复制' });
+      }).catch(() => {});
+    } catch (_) {}
   }
 
   @Builder

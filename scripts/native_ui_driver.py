@@ -97,7 +97,9 @@ def fill(kind, text, occurrence=0):
         shell('uitest', 'uiInput', 'inputText', *target, text)
     # Some wide emulators accept text with a hardware keyboard and show no IME window.
     # Sending Back in that state leaves the app instead of dismissing a keyboard.
-    if any('inputmethod' in node.get('bundleName', '') or node.get('type') == 'Keyboard' for node in nodes()):
+    time.sleep(0.15)
+    if any(('inputmethod' in node.get('bundleName', '') or node.get('type') == 'Keyboard')
+           and node.get('bounds') not in (None, '[0,0][0,0]') for node in nodes()):
         shell('uitest', 'uiInput', 'keyEvent', 'Back')
 
 

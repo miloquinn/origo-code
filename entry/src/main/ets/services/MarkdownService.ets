@@ -1,6 +1,6 @@
 /**
  * Markdown 服务
- * 提供 Markdown 文件的识别和预览功能
+ * 提供 Markdown 文件识别、安全 HTML 渲染与大纲提取
  */
 
 export interface OutlineItem {
@@ -28,66 +28,156 @@ export class MarkdownService {
     return MarkdownService.instance;
   }
 
-  /**
-   * 判断文件是否为 Markdown 文件
-   */
   public isMarkdownFile(fileName: string): boolean {
     const ext = fileName.split('.').pop()?.toLowerCase() || '';
     return ext === 'md' || ext === 'markdown';
   }
 
-  /**
-   * 将 Markdown 转换为简单的 HTML（用于预览）
-   */
-  public convertToHtml(markdown: string): string {
-    let html = markdown;
-
-    // 标题
-    html = html.replace(/^### (.*$)/gim, '<h3>$1</h3>');
-    html = html.replace(/^## (.*$)/gim, '<h2>$1</h2>');
-    html = html.replace(/^# (.*$)/gim, '<h1>$1</h1>');
-
-    // 加粗
-    html = html.replace(/\*\*(.*?)\*\*/gim, '<strong>$1</strong>');
-    html = html.replace(/__(.*?)__/gim, '<strong>$1</strong>');
-
-    // 斜体
-    html = html.replace(/\*(.*?)\*/gim, '<em>$1</em>');
-    html = html.replace(/_(.*?)_/gim, '<em>$1</em>');
-
-    // 代码块
-    html = html.replace(/```([\s\S]*?)```/gim, '<pre><code>$1</code></pre>');
-
-    // 行内代码
-    html = html.replace(/`([^`]+)`/gim, '<code>$1</code>');
-
-    // 链接
-    html = html.replace(/\[([^\]]+)\]\(([^)]+)\)/gim, '<a href="$2">$1</a>');
-
-    // 图片
-    html = html.replace(/!\[([^\]]*)\]\(([^)]+)\)/gim, '<img src="$2" alt="$1" />');
-
-    // 无序列表
-    html = html.replace(/^\* (.*$)/gim, '<li>$1</li>');
-    html = html.replace(/^- (.*$)/gim, '<li>$1</li>');
-    html = html.replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>');
-
-    // 有序列表
-    html = html.replace(/^\d+\. (.*$)/gim, '<li>$1</li>');
-
-    // 段落
-    html = html.replace(/\n\n/g, '</p><p>');
-    html = '<p>' + html + '</p>';
-
-    // 换行
-    html = html.replace(/\n/g, '<br>');
-
-    return html;
+  private escapeHtml(raw: string): string {
+    return raw
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
   }
 
-  /**
-   * 提取 Markdown 大纲（标题列表）
-   */
+  private sanitizeUrl(url: string): string {
+    const trimmed = url.trim();
+    if (/^(https?:\/\/|mailto:|#)/i.test(trimmed)) {
+      return this.escapeHtml(trimmed);
+    }
+    return '#';
+  }
+
+  private renderInline(text: string): string {
+    const codeTokens: string[] = [];
+    let out = text.replace(/`([^`]+)`/g, (_m: string, code: string) => {
+      const idx = codeTokens.length;
+      codeTokens.push(`<code>${this.escapeHtml(code)}</code>`);
+      return `\u0000CODE${idx}\u0000`;
+    });
+
+    out = this.escapeHtml(out);
+    out = out.replace(/!\[([^\]]*)\]\(([^)]+)\)/g, (_m: string, alt: string, url: string) =>
+      `<img src="${this.sanitizeUrl(url)}" alt="${alt}" />`);
+    out = out.replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_m: string, label: string, url: string) =>
+      `<a href="${this.sanitizeUrl(url)}">${label}</a>`);
+    out = out.replace(/~~([^~]+)~~/g, '<del>$1</del>');
+    out = out.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    out = out.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+    out = out.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+    out = out.replace(/_([^_]+)_/g, '<em>$1</em>');
+
+    out = out.replace(/\u0000CODE(\d+)\u0000/g, (_m: string, idx: string) => codeTokens[Number(idx)] || '');
+    return out;
+  }
+
+  public convertToHtml(markdown: string): string {
+    const lines = (markdown || '').replace(/\r\n/g, '\n').split('\n');
+    const blocks: string[] = [];
+    let i = 0;
+
+    while (i < lines.length) {
+      const line = lines[i];
+
+      // Fenced code block
+      const fenceMatch = line.match(/^```([A-Za-z0-9_+-]*)\s*$/);
+      if (fenceMatch) {
+        const codeLines: string[] = [];
+        i++;
+        while (i < lines.length && !/^```\s*$/.test(lines[i])) {
+          codeLines.push(this.escapeHtml(lines[i]));
+          i++;
+        }
+        i++;
+        blocks.push(`<pre><code>${codeLines.join('\n')}</code></pre>`);
+        continue;
+      }
+
+      if (!line.trim()) {
+        i++;
+        continue;
+      }
+
+      if (/^(\*{3,}|-{3,}|_{3,})\s*$/.test(line.trim())) {
+        blocks.push('<hr />');
+        i++;
+        continue;
+      }
+
+      const headingMatch = line.match(/^(#{1,6})\s+(.+)$/);
+      if (headingMatch) {
+        const level = headingMatch[1].length;
+        blocks.push(`<h${level}>${this.renderInline(headingMatch[2])}</h${level}>`);
+        i++;
+        continue;
+      }
+
+      // GFM table
+      if (line.includes('|') && i + 1 < lines.length && /^\s*\|?(\s*:?-+:?\s*\|)+\s*:?-+:?\s*\|?\s*$/.test(lines[i + 1])) {
+        const headers = this.splitTableRow(line);
+        i += 2;
+        const rows: string[][] = [];
+        while (i < lines.length && lines[i].includes('|') && lines[i].trim().length > 0) {
+          rows.push(this.splitTableRow(lines[i]));
+          i++;
+        }
+        const ths = headers.map((cell: string) => `<th>${this.renderInline(cell)}</th>`).join('');
+        const trs = rows.map((row: string[]) =>
+          `<tr>${row.map((cell: string) => `<td>${this.renderInline(cell)}</td>`).join('')}</tr>`).join('');
+        blocks.push(`<table><thead><tr>${ths}</tr></thead><tbody>${trs}</tbody></table>`);
+        continue;
+      }
+
+      if (/^>\s?/.test(line)) {
+        const quoteLines: string[] = [];
+        while (i < lines.length && /^>\s?/.test(lines[i])) {
+          quoteLines.push(this.renderInline(lines[i].replace(/^>\s?/, '')));
+          i++;
+        }
+        blocks.push(`<blockquote>${quoteLines.join('<br />')}</blockquote>`);
+        continue;
+      }
+
+      if (/^\s*[-*+]\s+/.test(line)) {
+        const items: string[] = [];
+        while (i < lines.length && /^\s*[-*+]\s+/.test(lines[i])) {
+          items.push(`<li>${this.renderInline(lines[i].replace(/^\s*[-*+]\s+/, ''))}</li>`);
+          i++;
+        }
+        blocks.push(`<ul>${items.join('')}</ul>`);
+        continue;
+      }
+
+      if (/^\s*\d+\.\s+/.test(line)) {
+        const items: string[] = [];
+        while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+          items.push(`<li>${this.renderInline(lines[i].replace(/^\s*\d+\.\s+/, ''))}</li>`);
+          i++;
+        }
+        blocks.push(`<ol>${items.join('')}</ol>`);
+        continue;
+      }
+
+      const paraLines: string[] = [];
+      while (i < lines.length && lines[i].trim() !== '' &&
+        !/^(#{1,6}\s|```|>|\s*[-*+]\s|\s*\d+\.\s|(\*{3,}|-{3,}|_{3,})\s*$)/.test(lines[i])) {
+        paraLines.push(this.renderInline(lines[i]));
+        i++;
+      }
+      blocks.push(`<p>${paraLines.join('<br />')}</p>`);
+    }
+
+    return blocks.join('\n');
+  }
+
+  private splitTableRow(row: string): string[] {
+    let trimmed = row.trim();
+    if (trimmed.startsWith('|')) { trimmed = trimmed.substring(1); }
+    if (trimmed.endsWith('|')) { trimmed = trimmed.substring(0, trimmed.length - 1); }
+    return trimmed.split('|').map((cell: string) => cell.trim());
+  }
+
   public extractOutline(markdown: string): Array<OutlineItem> {
     const outline: Array<OutlineItem> = [];
     const lines = markdown.split('\n');
@@ -107,22 +197,17 @@ export class MarkdownService {
     return outline;
   }
 
-  /**
-   * 获取 Markdown 文件的统计信息
-   */
   public getStats(markdown: string): MarkdownStats {
     const lines = markdown.split('\n');
     const words = markdown.split(/\s+/).filter(word => word.length > 0).length;
     const characters = markdown.length;
     const headings = markdown.match(/^#{1,6}\s+/gm)?.length || 0;
 
-    const stats: MarkdownStats = {
+    return {
       words,
       characters,
       lines: lines.length,
       headings
     };
-    return stats;
   }
 }
-

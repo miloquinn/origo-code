@@ -42,6 +42,10 @@ export class NativeUIService {
   static hasInteractiveMaterial(): boolean {
     return deviceInfo.sdkApiVersion >= 26 && uiMaterial.isImmersiveMaterialSupported();
   }
+
+  static hasTextBackgroundStyle(): boolean {
+    return deviceInfo.sdkApiVersion >= 18;
+  }
 }
 
 // Expand both the position and size; a percentage height leaves the viewport shortened.

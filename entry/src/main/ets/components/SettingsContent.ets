@@ -9,6 +9,7 @@ import { preferences } from '@kit.ArkData';
 import { ThemeService, Theme } from '../services/ThemeService';
 import { NativeUIService, NativeFullViewport } from '../services/NativeUIService';
 import { NATIVE_MINI_TITLE_HEIGHT } from './NativePage';
+import { GITHUB_REPO_URL, GITHUB_REPO_LABEL, GITHUB_ISSUES_URL, openExternalUrl } from '../common/AppLinks';
 import pasteboard from '@ohos.pasteboard';
 
 interface DialogResult {
@@ -28,6 +29,7 @@ export struct SettingsContent {
   @State fontSize: number = 14;
   @State lineHeight: number = 22;
   @State showLineNumbers: boolean = true;
+  @State wordWrap: boolean = false;
   @State themes: Theme[] = [];
   @State selectedThemeId: string = ThemeService.getInstance().getSelectedThemeId();
 
@@ -37,7 +39,7 @@ export struct SettingsContent {
 
   @State appVersion: string = '—';
   @State buildNumber: string = '—';
-  private readonly repositoryUrl: string = 'https://github.com/miloquinn/origo-code';
+  private readonly repositoryUrl: string = GITHUB_REPO_URL;
 
   aboutToAppear() {
     this.context = this.getUIContext().getHostContext() as common.UIAbilityContext;
@@ -82,6 +84,7 @@ export struct SettingsContent {
       const storedLineHeight = store.getSync('lineHeight', this.fontSize + 8) as number;
       this.lineHeight = Math.max(16, this.fontSize + 4, Math.min(36, Math.round(storedLineHeight)));
       this.showLineNumbers = store.getSync('showLineNumbers', true) as boolean;
+      this.wordWrap = store.getSync('wordWrap', false) as boolean;
     } catch (e) {
       console.error('加载编辑器设置失败:', JSON.stringify(e));
     }
@@ -125,6 +128,19 @@ export struct SettingsContent {
       await store.flush();
     } catch (e) {
       console.error('保存行号设置失败:', JSON.stringify(e));
+    }
+  }
+
+  private async saveWordWrap(isOn: boolean) {
+    try {
+      if (!this.context) return;
+      const store = preferences.getPreferencesSync(this.context, { name: 'settings' });
+      this.wordWrap = isOn;
+      store.putSync('wordWrap', isOn);
+      this.onEditorPreferencesChange();
+      await store.flush();
+    } catch (e) {
+      console.error('保存自动换行设置失败:', JSON.stringify(e));
     }
   }
 
@@ -259,6 +275,16 @@ export struct SettingsContent {
             .selectedColor(this.currentTheme.colors.primary)
             .accessibilityText('显示行号')
             .onChange((isOn: boolean) => { this.saveShowLineNumbers(isOn); })
+        }
+        .width('100%').padding({ left: 12, right: 12, bottom: 12 })
+
+        Row() {
+          Text('自动换行').fontSize(16).fontColor(this.currentTheme.colors.text)
+          Blank()
+          Toggle({ type: ToggleType.Switch, isOn: this.wordWrap })
+            .selectedColor(this.currentTheme.colors.primary)
+            .accessibilityText('自动换行')
+            .onChange((isOn: boolean) => { this.saveWordWrap(isOn); })
         }
         .width('100%').padding({ left: 12, right: 12, bottom: 12 })
 
@@ -406,7 +432,7 @@ export struct SettingsContent {
         Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
         this.buildItem('运营', '张思怡', false)
         Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
-        this.buildLinkItem('开源地址', 'GitHub', () => {
+        this.buildLinkItem('开源仓库', GITHUB_REPO_LABEL, () => {
           this.showOpenSourceDialog();
         })
 
@@ -430,6 +456,16 @@ export struct SettingsContent {
         }
         .width('100%').height(52).padding({ left: 12, right: 12 })
         .onClick(() => { this.openFeedback(); })
+
+        Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
+
+        Row() {
+          Text('GitHub Issues').fontSize(16).fontColor(this.currentTheme.colors.text)
+          Blank()
+          Text('提交反馈 >').fontSize(14).fontColor(this.currentTheme.colors.textSecondary)
+        }
+        .width('100%').height(52).padding({ left: 12, right: 12 })
+        .onClick(() => { this.openLinkOrCopy(GITHUB_ISSUES_URL); })
 
         Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
 
@@ -496,16 +532,26 @@ export struct SettingsContent {
     })
   }
 
+  private async openLinkOrCopy(url: string): Promise<void> {
+    const opened = await openExternalUrl(this.context, url);
+    if (!opened) {
+      this.copyText(url);
+    }
+  }
+
   private showOpenSourceDialog(): void {
     this.getUIContext().getPromptAction().showDialog({
-      title: '开源地址',
-      message: `这是 GitHub 上的开源地址，欢迎大家共创：\n${this.repositoryUrl}`,
+      title: '开源仓库 · origo-code',
+      message: `GitHub 开源地址：\n${this.repositoryUrl}`,
       buttons: [
+        { text: '在浏览器打开', color: this.currentTheme.colors.primary },
         { text: '复制链接', color: this.currentTheme.colors.primary },
         { text: '关闭', color: this.currentTheme.colors.textSecondary }
       ]
     }).then((result: DialogResult) => {
       if (result.index === 0) {
+        this.openLinkOrCopy(this.repositoryUrl);
+      } else if (result.index === 1) {
         this.copyRepositoryUrl();
       }
     }).catch((err: Error) => {
@@ -514,9 +560,13 @@ export struct SettingsContent {
   }
 
   private copyRepositoryUrl(): void {
+    this.copyText(this.repositoryUrl);
+  }
+
+  private copyText(value: string): void {
     try {
       const pasteboardInstance = pasteboard.getSystemPasteboard();
-      const pasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, this.repositoryUrl);
+      const pasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, value);
       pasteboardInstance.setData(pasteData).then(() => {
         this.getUIContext().getPromptAction().showToast({ message: '链接已复制' });
       }).catch((err: Error) => {

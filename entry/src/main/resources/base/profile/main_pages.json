@@ -3,7 +3,6 @@
     "pages/Agreement",
     "pages/Index",
     "pages/CodeEditor",
-    "pages/TabletCodeEditor",
     "pages/Settings",
     "pages/RecentProjects",
     "pages/Templates",

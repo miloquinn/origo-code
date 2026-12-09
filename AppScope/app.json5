@@ -2,8 +2,8 @@
   "app": {
     "bundleName": "com.niki.xxcode",
     "vendor": "谢旺涛",
-    "versionCode": 4100007,
-    "versionName": "4.1.0",
+    "versionCode": 4200001,
+    "versionName": "4.2.0",
     "icon": "$media:layered_image",
     "label": "$string:app_name"
   }

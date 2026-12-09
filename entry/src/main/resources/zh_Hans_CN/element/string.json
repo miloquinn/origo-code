@@ -398,7 +398,7 @@
     },
     {
       "name": "internet_permission_reason",
-      "value": "用于 ArkWeb 本地运行环境的资源访问，不上传代码"
+      "value": "用于在线插件市场获取与校验插件包，以及 ArkWeb 本地运行环境资源访问，不上传用户代码"
     }
   ]
 }

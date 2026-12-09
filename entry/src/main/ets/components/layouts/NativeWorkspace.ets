@@ -6,16 +6,24 @@ import { NativePage, NATIVE_MINI_TITLE_HEIGHT } from '../NativePage';
 import { SettingsContent } from '../SettingsContent';
 import { NativeUIService, NativePanelMaterial, NativeFullViewport, NativeTitleInset } from '../../services/NativeUIService';
 import { WideWorkspaceRail } from '../WideWorkspaceRail';
-import { CodeEditorView } from '../CodeEditorView';
+import { CodeEditorView, EditorControllerBridge } from '../CodeEditorView';
+import { CodingToolbar } from '../CodingToolbar';
+import { MarkdownPreview } from '../MarkdownPreview';
 import { RunConfigPanel } from '../RunConfigPanel';
 import { WorkspaceSearchPanel } from '../WorkspaceSearchPanel';
 import { NativeFileTabBar, NativeFileTab } from '../NativeFileTabBar';
 import { WorkspaceMenuParams, workspaceActionsMenu } from '../NativeWorkspaceMenu';
-import { FileItem } from '../../services/FileManagerService';
+import { FileItem, FileManagerService } from '../../services/FileManagerService';
 import { FileTab } from '../../models/FileTabModel';
 import { WorkspaceSearchResult } from '../../models/WorkspaceSearchModel';
 import { webview } from '@kit.ArkWeb';
 import { LOCAL_RUNTIME_ORIGIN, LocalRuntimeAssets } from '../../services/LocalRuntimeAssets';
+
+interface WorkspaceTreeRow {
+  file: FileItem;
+  depth: number;
+  expanded: boolean;
+}
 
 @Component
 export struct NativeWorkspace {
@@ -24,8 +32,10 @@ export struct NativeWorkspace {
   @Prop @Watch('syncLayout') compact: boolean = true;
   @Prop windowWidth: number = 0;
   webController: webview.WebviewController = new webview.WebviewController();
+  editorBridge: EditorControllerBridge = new EditorControllerBridge();
   @State activeSection: number = 0;
   @State fileQuery: string = '';
+  @State expandedDirs: string[] = [];
   @State showRunHistory: boolean = false;
   @State workspaceHeight: number = 600;
   @StorageProp('topRectHeight') topRectHeight: number = 0;
@@ -105,6 +115,8 @@ export struct NativeWorkspace {
           return [
             { content: { icon: $r('sys.symbol.folder'), label: '打开工作区', componentId: 'workspace-open',
               action: () => this.callbacks.onOpenWorkspace() } },
+            { content: { icon: $r('sys.symbol.folder_badge_plus'), label: '新建文件夹', componentId: 'workspace-new-folder',
+              action: () => this.callbacks.onNewFolder() } },
             { content: { icon: $r('sys.symbol.plus'), label: '新建文件', componentId: 'workspace-new',
               action: () => this.callbacks.onNewFile() } }
           ];
@@ -167,6 +179,16 @@ export struct NativeWorkspace {
   @Builder
   fileMenu(file: FileItem) {
     Menu() {
+      if (file.isDirectory) {
+        MenuItem({ content: '在此新建文件' }).onClick(() => {
+          this.ensureDirExpanded(file.path);
+          this.callbacks.onCreateFileInDir(file.path);
+        })
+        MenuItem({ content: '新建子文件夹' }).onClick(() => {
+          this.ensureDirExpanded(file.path);
+          this.callbacks.onCreateFolderInDir(file.path);
+        })
+      }
       MenuItem({ content: '重命名' }).onClick(() => this.callbacks.onRenameFile(file))
       MenuItem({ content: '删除' }).onClick(() => this.callbacks.onDeleteFile(file))
     }
@@ -248,8 +270,10 @@ export struct NativeWorkspace {
 
   @Builder
   editorStatus() {
-    Row({ space: 8 }) {
+    Row({ space: 10 }) {
       Text(this.state.language.toUpperCase()).fontSize(11).fontColor(this.state.currentTheme.colors.textSecondary)
+      Text(`行 ${this.state.cursorLine}, 列 ${this.state.cursorColumn}`).fontSize(11)
+        .fontColor(this.state.currentTheme.colors.textSecondary)
       Text(`${this.state.lineCount} 行`).fontSize(11).fontColor(this.state.currentTheme.colors.textSecondary)
       Blank()
       Text(this.state.isModified ? '未保存' : '已保存').fontSize(11).fontColor(this.state.currentTheme.colors.textSecondary)
@@ -276,19 +300,40 @@ export struct NativeWorkspace {
           onClose: () => this.callbacks.onToggleWorkspaceSearchPanel()
         })
       }
-      CodeEditorView({
-        scroller: this.editorScroller,
-        content: this.state.content, documentId: this.state.currentTabId, language: this.state.language,
-        fontSize: this.state.fontSize, lineHeight: this.state.lineHeight, showLineNumbers: this.state.showLineNumbers,
-        bottomInset: this.floatingContentInset(),
-        textColor: this.state.currentTheme.editor.text, bgColor: this.state.currentTheme.editor.background,
-        lineNumberColor: this.state.currentTheme.editor.lineNumber, caretColor: this.state.currentTheme.editor.cursor,
-        keywordColor: this.state.currentTheme.syntax.keyword, stringColor: this.state.currentTheme.syntax.string,
-        commentColor: this.state.currentTheme.syntax.comment, numberColor: this.state.currentTheme.syntax.number,
-        functionColor: this.state.currentTheme.syntax.function, operatorColor: this.state.currentTheme.syntax.operator,
-        typeColor: this.state.currentTheme.syntax.type,
-        onChange: (value: string) => this.callbacks.onContentChange(value)
-      }).layoutWeight(1).width('100%').key(this.state.currentTabId)
+      Row() {
+        CodeEditorView({
+          scroller: this.editorScroller,
+          bridge: this.editorBridge,
+          content: this.state.content, documentId: this.state.currentTabId, language: this.state.language,
+          fontSize: this.state.fontSize, lineHeight: this.state.lineHeight, showLineNumbers: this.state.showLineNumbers,
+          wordWrap: this.state.wordWrap,
+          searchMatches: this.state.searchMatchSpans,
+          activeSearchIndex: this.state.currentSearchIndex,
+          bottomInset: this.floatingContentInset() + (this.compact ? 36 : 0),
+          textColor: this.state.currentTheme.editor.text, bgColor: this.state.currentTheme.editor.background,
+          lineNumberColor: this.state.currentTheme.editor.lineNumber, caretColor: this.state.currentTheme.editor.cursor,
+          keywordColor: this.state.currentTheme.syntax.keyword, stringColor: this.state.currentTheme.syntax.string,
+          commentColor: this.state.currentTheme.syntax.comment, numberColor: this.state.currentTheme.syntax.number,
+          functionColor: this.state.currentTheme.syntax.function, operatorColor: this.state.currentTheme.syntax.operator,
+          typeColor: this.state.currentTheme.syntax.type,
+          onChange: (value: string) => this.callbacks.onContentChange(value),
+          onCursorChange: (line: number, column: number) => this.callbacks.onCursorChange(line, column)
+        }).layoutWeight(1).height('100%').key(this.state.currentTabId)
+        if (!this.compact && this.state.showMarkdownPreview) {
+          Divider().vertical(true).width(1).height('100%').color(this.state.currentTheme.colors.border)
+          MarkdownPreview({ markdown: this.state.content, theme: this.state.currentTheme })
+            .layoutWeight(1).height('100%')
+        }
+      }.layoutWeight(1).width('100%')
+      if (this.compact) {
+        CodingToolbar({
+          theme: this.state.currentTheme,
+          onUndo: () => this.callbacks.onUndo(),
+          onRedo: () => this.callbacks.onRedo(),
+          onInsertSnippet: (text: string, caretDelta: number) => this.callbacks.onInsertSnippet(text, caretDelta)
+        })
+          .margin({ bottom: this.floatingContentInset() > 0 ? 78 : 0 })
+      }
       if (this.floatingContentInset() === 0) {
         this.editorStatus()
       }
@@ -296,20 +341,58 @@ export struct NativeWorkspace {
     .width('100%').height('100%').backgroundColor(this.state.currentTheme.editor.background)
   }
 
-  private filteredFiles(): FileItem[] {
+  private ensureDirExpanded(dirPath: string): void {
+    if (!this.expandedDirs.includes(dirPath)) {
+      this.expandedDirs = [...this.expandedDirs, dirPath];
+    }
+  }
+
+  private toggleDirExpanded(dirPath: string): void {
+    if (this.expandedDirs.includes(dirPath)) {
+      this.expandedDirs = this.expandedDirs.filter((item: string) => item !== dirPath);
+    } else {
+      this.expandedDirs = [...this.expandedDirs, dirPath];
+    }
+  }
+
+  private treeRows(): WorkspaceTreeRow[] {
     const query = this.fileQuery.trim().toLowerCase();
-    return this.state.internalFiles.filter((file: FileItem) => file.name.toLowerCase().includes(query));
+    if (query) {
+      return FileManagerService.getInstance().listAllFiles(undefined, 6)
+        .filter((file: FileItem) => file.name.toLowerCase().includes(query))
+        .map((file: FileItem): WorkspaceTreeRow => ({ file, depth: 0, expanded: false }));
+    }
+    const rows: WorkspaceTreeRow[] = [];
+    this.appendTreeLevel(this.state.internalFiles, 0, rows);
+    return rows;
+  }
+
+  private appendTreeLevel(items: FileItem[], depth: number, collector: WorkspaceTreeRow[]): void {
+    if (depth > 6) { return; }
+    for (const item of items) {
+      const expanded = item.isDirectory && this.expandedDirs.includes(item.path);
+      collector.push({ file: item, depth, expanded });
+      if (expanded) {
+        const children = FileManagerService.getInstance().listFiles(item.path);
+        this.appendTreeLevel(children, depth + 1, collector);
+      }
+    }
+  }
+
+  private filteredFiles(): FileItem[] {
+    return this.treeRows().map((row: WorkspaceTreeRow) => row.file);
   }
 
   @Builder
   files() {
     Column({ space: 12 }) {
       if (!this.compact) {
-        Row() {
+        Row({ space: 6 }) {
           Text('工作区').fontSize(20).fontWeight(FontWeight.Medium).fontColor(this.state.currentTheme.colors.text)
           Blank()
-          Button('打开').height(36).fontSize(12).onClick(() => this.callbacks.onOpenWorkspace())
-          Button('新建').height(36).fontSize(12).margin({ left: 8 }).onClick(() => this.callbacks.onNewFile())
+          Button('打开').height(34).fontSize(12).onClick(() => this.callbacks.onOpenWorkspace())
+          Button('目录').height(34).fontSize(12).onClick(() => this.callbacks.onNewFolder())
+          Button('新建').height(34).fontSize(12).onClick(() => this.callbacks.onNewFile())
         }.width('100%')
       }
       Text(this.state.workspacePath || '应用内文件').fontSize(12)
@@ -318,7 +401,7 @@ export struct NativeWorkspace {
         .fontColor(this.state.currentTheme.colors.text).placeholderColor(this.state.currentTheme.colors.textSecondary)
         .backgroundColor(this.state.currentTheme.colors.surface)
         .onChange((value: string) => { this.fileQuery = value; })
-      if (this.filteredFiles().length === 0) {
+      if (this.treeRows().length === 0) {
         Column({ space: 12 }) {
           Text(this.fileQuery ? '没有匹配的文件' : '从一个文件开始').fontSize(18)
             .fontColor(this.state.currentTheme.colors.text)
@@ -328,25 +411,31 @@ export struct NativeWorkspace {
         }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center)
       } else {
         List({ space: 4, scroller: this.filesScroller }) {
-          ForEach(this.filteredFiles(), (file: FileItem) => {
+          ForEach(this.treeRows(), (row: WorkspaceTreeRow) => {
             ListItem() {
-              Row({ space: 12 }) {
-                Text(file.isDirectory ? '目录' : (file.name.split('.').pop() || '文件').toUpperCase())
-                  .fontSize(10).fontColor(this.state.currentTheme.colors.primary).width(38).maxLines(1)
+              Row({ space: 10 }) {
+                Text(row.file.isDirectory ? (row.expanded ? '▾ 目录' : '▸ 目录') :
+                  (row.file.name.split('.').pop() || '文件').toUpperCase())
+                  .fontSize(10).fontColor(this.state.currentTheme.colors.primary).width(42).maxLines(1)
                 Column({ space: 4 }) {
-                  Text(file.name).fontSize(15).fontColor(this.state.currentTheme.colors.text).maxLines(1).width('100%')
+                  Text(row.file.name).fontSize(15).fontColor(this.state.currentTheme.colors.text).maxLines(1).width('100%')
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
-                  Text(file.path).fontSize(11).fontColor(this.state.currentTheme.colors.textSecondary)
+                  Text(row.file.path).fontSize(11).fontColor(this.state.currentTheme.colors.textSecondary)
                     .maxLines(1).width('100%').textOverflow({ overflow: TextOverflow.Ellipsis })
                 }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-              }.width('100%').padding(12).borderRadius(12)
-              .backgroundColor(file.path === this.state.filePath ? this.state.currentTheme.colors.surface : Color.Transparent)
+              }.width('100%').padding({ left: 12 + row.depth * 16, right: 12, top: 10, bottom: 10 }).borderRadius(12)
+              .backgroundColor(row.file.path === this.state.filePath ? this.state.currentTheme.colors.surface : Color.Transparent)
             }
             .onClick(() => {
-              if (!file.isDirectory) { this.callbacks.onFileClick(file); this.selectSection(0); }
+              if (row.file.isDirectory) {
+                this.toggleDirExpanded(row.file.path);
+              } else {
+                this.callbacks.onFileClick(row.file);
+                this.selectSection(0);
+              }
             })
-            .bindContextMenu(() => { this.fileMenu(file); }, ResponseType.LongPress)
-          }, (file: FileItem) => file.path)
+            .bindContextMenu(() => { this.fileMenu(row.file); }, ResponseType.LongPress)
+          }, (row: WorkspaceTreeRow) => `${row.file.path}:${row.depth}:${row.expanded}:${row.file.name}`)
         }.layoutWeight(1).width('100%').scrollBar(BarState.Auto)
           .contentEndOffset(this.floatingContentInset())
       }
@@ -536,6 +625,14 @@ export struct NativeWorkspace {
   }
 
   @Builder
+  markdownPreviewSheet() {
+    Column() {
+      MarkdownPreview({ markdown: this.state.content, theme: this.state.currentTheme })
+        .width('100%').layoutWeight(1)
+    }.width('100%').height('100%').backgroundColor(this.state.currentTheme.colors.background)
+  }
+
+  @Builder
   runSettings() {
     Scroll() {
       RunConfigPanel({
@@ -577,6 +674,13 @@ export struct NativeWorkspace {
         backgroundColor: this.state.currentTheme.colors.background,
         onDisappear: () => {
           if (this.state.showRunConfigPanel) { this.callbacks.onToggleRunConfigPanel(); }
+        }
+      })
+      .bindSheet(this.compact && this.state.showMarkdownPreview, this.markdownPreviewSheet, {
+        title: { title: 'Markdown 预览' }, height: SheetSize.LARGE,
+        backgroundColor: this.state.currentTheme.colors.background,
+        onDisappear: () => {
+          if (this.state.showMarkdownPreview) { this.callbacks.onToggleMarkdownPreview(); }
         }
       })
     }

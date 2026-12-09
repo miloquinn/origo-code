@@ -1,0 +1,73 @@
+name: Core & Plugin Checks
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install TypeScript compiler for tests
+        run: npm install --no-save typescript@5.9.3
+
+      - name: Validate plugin catalog JSON
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          catalog = json.loads(Path('plugins/catalog.json').read_text(encoding='utf-8'))
+          assert catalog['formatVersion'] == 1
+          assert len(catalog['plugins']) >= 3
+          for item in catalog['plugins']:
+              assert len(item['sha256']) == 64
+              assert all(u.startswith('https://') for u in item['downloadUrls'])
+          print(f"Catalog OK: {len(catalog['plugins'])} entries")
+          PY
+
+      - name: Run core editor tests
+        env:
+          ORIGO_TYPESCRIPT: ${{ github.workspace }}/node_modules/typescript
+        run: node scripts/core-tests.cjs
+
+      - name: Run local runtime tests
+        run: node scripts/local-runtime-tests.cjs
+
+      - name: Package lightweight plugins & verify catalog parser
+        env:
+          ORIGO_TYPESCRIPT: ${{ github.workspace }}/node_modules/typescript
+        run: |
+          mkdir -p build/plugins
+          python3 scripts/package-plugin.py examples/plugins/hello-world build/plugins/community.hello-1.0.0.origo-plugin
+          python3 scripts/package-plugin.py examples/plugins/json-tools build/plugins/origo.json-tools-1.0.0.origo-plugin
+          python3 scripts/package-plugin.py examples/plugins/code-stats build/plugins/origo.code-stats-1.0.0.origo-plugin
+          node - <<'NODE'
+          const assert = require('node:assert/strict');
+          const fs = require('node:fs');
+          const path = require('node:path');
+          const ts = require(process.env.ORIGO_TYPESCRIPT);
+          const Module = require('node:module');
+          require.extensions['.ets'] = (m, f) => m._compile(ts.transpileModule(fs.readFileSync(f, 'utf8'), {
+            compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 }, fileName: f
+          }).outputText, f);
+          const { parsePluginCatalog, compareVersions } = require('./entry/src/main/ets/core/plugins/PluginCatalog.ets');
+          const catalog = parsePluginCatalog(fs.readFileSync('./plugins/catalog.json', 'utf8'));
+          assert(catalog.plugins.length >= 3);
+          assert.equal(compareVersions('1.2.0', '1.1.0'), 1);
+          console.log('Catalog protocol checks passed.');
+          NODE

@@ -2,7 +2,7 @@
  * 文件管理服务
  * 管理应用内的文件，提供导出到用户目录的功能
  */
-import { fileIo } from '@kit.CoreFileKit';
+import { fileIo, fileUri } from '@kit.CoreFileKit';
 import { common } from '@kit.AbilityKit';
 import { util } from '@kit.ArkTS';
 
@@ -74,6 +74,65 @@ export class FileManagerService {
     }
     this.workspaceDir = dirPath;
     this.workspaceLabel = dirPath;
+  }
+
+  /**
+   * 将系统选择器或 Want URI 解析为本地可用路径
+   */
+  public resolveUriToPath(uriOrPath: string): string {
+    if (!uriOrPath) {
+      return '';
+    }
+    try {
+      if (uriOrPath.startsWith('file://')) {
+        return new fileUri.FileUri(uriOrPath).path;
+      }
+    } catch (e) {
+      console.error('解析 URI 路径失败:', JSON.stringify(e));
+    }
+    return uriOrPath;
+  }
+
+  /**
+   * 创建子目录
+   */
+  public createDirectory(folderName: string, parentDir?: string): string {
+    const trimmed = folderName.trim();
+    if (!trimmed || trimmed.includes('/') || trimmed.includes('\\') || trimmed === '.' || trimmed === '..') {
+      throw new Error('无效的文件夹名称');
+    }
+    const baseDir = parentDir || this.getCodesDir();
+    const targetPath = `${baseDir}/${trimmed}`;
+    if (this.fileExists(targetPath)) {
+      throw new Error('同名文件夹或文件已存在');
+    }
+    fileIo.mkdirSync(targetPath, true);
+    return targetPath;
+  }
+
+  /**
+   * 在指定目录下创建新文件
+   */
+  public createFileInDir(parentDir: string, fileName: string, content: string = ''): string {
+    const trimmed = fileName.trim();
+    if (!trimmed || trimmed.includes('/') || trimmed.includes('\\') || trimmed === '.' || trimmed === '..') {
+      throw new Error('无效的文件名称');
+    }
+    const baseDir = parentDir || this.getCodesDir();
+    const filePath = `${baseDir}/${trimmed}`;
+    const file = fileIo.openSync(filePath, fileIo.OpenMode.CREATE | fileIo.OpenMode.READ_WRITE);
+    try {
+      if (content) {
+        fileIo.writeSync(file.fd, content);
+      }
+      return filePath;
+    } finally {
+      try {
+        fileIo.closeSync(file);
+      } catch (closeErr) {
+        console.error('关闭文件句柄失败:', JSON.stringify(closeErr));
+      }
+    }
   }
 
   /**
@@ -230,11 +289,16 @@ export class FileManagerService {
   }
 
   /**
-   * 删除文件
+   * 删除文件或目录
    */
   public deleteFile(filePath: string): void {
     try {
-      fileIo.unlinkSync(filePath);
+      const stat = fileIo.statSync(filePath);
+      if (stat.isDirectory()) {
+        fileIo.rmdirSync(filePath);
+      } else {
+        fileIo.unlinkSync(filePath);
+      }
     } catch (e) {
       console.error('删除文件失败:', JSON.stringify(e));
       throw new Error('删除文件失败');

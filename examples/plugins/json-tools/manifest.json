@@ -1,0 +1,21 @@
+{
+  "formatVersion": 1,
+  "apiVersion": 1,
+  "runtime": "worker-js",
+  "id": "origo.json-tools",
+  "name": "JSON 工具箱",
+  "publisher": "Origo 官方插件",
+  "version": "1.0.0",
+  "description": "提供 JSON 格式化（2 空格缩进）、一键压缩与语法校验命令，适合处理配置文件与接口返回体。",
+  "main": "main.js",
+  "capabilities": ["commands", "documents.read", "documents.write"],
+  "contributes": {
+    "commands": [
+      { "id": "origo.json-tools.format", "title": "格式化 JSON" },
+      { "id": "origo.json-tools.minify", "title": "压缩 JSON" },
+      { "id": "origo.json-tools.validate", "title": "校验 JSON" }
+    ],
+    "languages": [],
+    "runners": []
+  }
+}

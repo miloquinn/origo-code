@@ -41,7 +41,7 @@ struct Index {
       Blank()
       Button(this.starting ? '正在打开…' : '开始编写').height(48).width('100%')
         .constraintSize({ maxWidth: 440 }).enabled(!this.starting).onClick(() => this.startEditing())
-      Text('origo-code · 鸿蒙原生').fontSize(12).fontColor($r('sys.color.ohos_id_color_text_secondary'))
+      Text('origo-code · 鸿蒙原生开源代码编辑器').fontSize(12).fontColor($r('sys.color.ohos_id_color_text_secondary'))
     }.width('100%').height('100%').padding(24)
       .backgroundColor($r('sys.color.ohos_id_color_background'))
   }

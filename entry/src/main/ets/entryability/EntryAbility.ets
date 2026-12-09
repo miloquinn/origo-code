@@ -6,12 +6,17 @@ import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
 import { SystemBarService } from '../services/SystemBarService';
 import { ThemeService } from '../services/ThemeService';
+import { DraftSessionService } from '../services/DraftSessionService';
 
 const DOMAIN = 0x0000;
 
 export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     ThemeService.getInstance().initialize(this.context);
+    DraftSessionService.getInstance().init(this.context);
+    if (want && want.uri) {
+      AppStorage.setOrCreate('pendingWantUri', want.uri);
+    }
     try {
       this.context.getApplicationContext().setColorMode(ConfigurationConstant.ColorMode.COLOR_MODE_NOT_SET);
     } catch (err) {
@@ -19,6 +24,12 @@ export default class EntryAbility extends UIAbility {
     }
     
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onCreate');
+  }
+
+  onNewWant(want: Want, launchParam: AbilityConstant.LaunchParam): void {
+    if (want && want.uri) {
+      AppStorage.setOrCreate('pendingWantUri', want.uri);
+    }
   }
 
   onDestroy(): void {
@@ -139,6 +150,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   onBackground(): void {
+    DraftSessionService.getInstance().flushNow();
     // Ability has back to background
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onBackground');
   }

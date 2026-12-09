@@ -398,7 +398,7 @@
     },
     {
       "name": "internet_permission_reason",
-      "value": "Used by the local ArkWeb runtime to access packaged resources; code is not uploaded"
+      "value": "Used to download and verify packages from the online plugin marketplace and for local ArkWeb runtime access; user code is not uploaded"
     }
   ]
 }

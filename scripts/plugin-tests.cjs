@@ -27,6 +27,7 @@ const workspace = path.resolve(__dirname, '..');
 const source = path.join(workspace, 'entry/src/main/ets');
 const { parsePluginManifest } = require(path.join(source, 'core/plugins/PluginProtocol.ets'));
 const { inspectPluginArchive } = require(path.join(source, 'core/plugins/PluginArchive.ets'));
+const { parsePluginCatalog, compareVersions } = require(path.join(source, 'core/plugins/PluginCatalog.ets'));
 const helloPackage = path.join(workspace, 'build/plugins/community.hello-1.0.0.origo-plugin');
 const cPackage = path.join(workspace, 'build/plugins/community.c-wasm-1.1.0.origo-plugin');
 const arrayBuffer = bytes => bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
@@ -59,12 +60,13 @@ const fakeIo = {
   unlinkSync: fs.unlinkSync,
   rmdirSync: p => fs.rmSync(p, { recursive: true }),
 };
+const pythonBin = process.env.ORIGO_PYTHON || (process.platform === 'win32' ? 'python' : 'python3');
 const originalLoad = Module._load;
 Module._load = function(request, ...rest) {
   if (request === '@kit.CoreFileKit') return { fileIo: fakeIo };
   if (request === '@ohos.zlib') return { default: { decompressFile: async (input, output) => {
     unzipCount++;
-    execFileSync('python', ['-c', 'import sys,zipfile;zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])', input, output]);
+    execFileSync(pythonBin, ['-c', 'import sys,zipfile;zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])', input, output]);
   }} };
   if (request === '@kit.CryptoArchitectureKit') return { cryptoFramework: { createMd: () => {
     const hash = crypto.createHash('sha256');
@@ -161,7 +163,7 @@ test('failed replacement preserves installed version and registry', async () => 
 });
 test('tampered package assets fail hash validation without replacing installed plugin', async () => {
   const p = path.join(temporary, 'tampered.origo-plugin');
-  execFileSync('python', ['-c',
+  execFileSync(pythonBin, ['-c',
     "import sys,zipfile; z=zipfile.ZipFile(sys.argv[1]); o=zipfile.ZipFile(sys.argv[2],'w',zipfile.ZIP_DEFLATED); [o.writestr(n,z.read(n)+(b' ' if n=='main.js' else b'')) for n in z.namelist()]; o.close()",
     helloPackage,p]);
   await assert.rejects(store.prepare(p), /校验失败/);
@@ -301,6 +303,53 @@ test('uninstall removes registrations from store while leaving other plugins int
   store.uninstall(hello.manifest.id);
   assert(!store.list().some(p=>p.manifest.id===hello.manifest.id));
   assert.equal(store.findRunner('c').plugin.manifest.id,c.manifest.id);
+});
+test('online catalog parser validates metadata, hashes, HTTPS URLs and versions', () => {
+  const catalogPath = path.join(workspace, 'plugins/catalog.json');
+  const catalog = parsePluginCatalog(fs.readFileSync(catalogPath, 'utf8'));
+  assert.equal(catalog.formatVersion, 1);
+  assert(catalog.plugins.some(p => p.id === 'origo.json-tools'));
+  assert(catalog.plugins.some(p => p.id === 'origo.code-stats'));
+  assert(catalog.plugins.some(p => p.id === 'community.c-wasm'));
+  assert.equal(compareVersions('1.2.0', '1.1.9'), 1);
+  assert.equal(compareVersions('1.0.0', '1.0.0'), 0);
+  assert.equal(compareVersions('1.0.0-beta', '1.0.0'), -1);
+  assert.throws(() => parsePluginCatalog(JSON.stringify({
+    formatVersion: 1,
+    plugins: [{
+      id: 'bad.http', name: 'Bad', publisher: 'Test', version: '1.0.0', description: 'x',
+      apiVersion: 1, bytes: 100, sha256: 'a'.repeat(64), downloadUrls: ['http://example.com/a.origo-plugin'],
+      capabilities: ['commands'], languages: []
+    }]
+  })), /HTTPS/);
+  assert.throws(() => parsePluginCatalog(JSON.stringify({
+    formatVersion: 1,
+    plugins: [{
+      id: 'bad.hash', name: 'Bad', publisher: 'Test', version: '1.0.0', description: 'x',
+      apiVersion: 1, bytes: 100, sha256: 'not-a-hash', downloadUrls: ['https://example.com/a.origo-plugin'],
+      capabilities: ['commands'], languages: []
+    }]
+  })), /哈希/);
+});
+test('official json-tools and code-stats plugins package, install and execute in Worker', async () => {
+  const jsonPkg = path.join(workspace, 'build/plugins/origo.json-tools-1.0.0.origo-plugin');
+  const statsPkg = path.join(workspace, 'build/plugins/origo.code-stats-1.0.0.origo-plugin');
+  const jsonCand = await store.prepare(jsonPkg);
+  store.install(jsonCand);
+  const statsCand = await store.prepare(statsPkg);
+  store.install(statsCand);
+  const jsonPlugin = store.list().find(p => p.manifest.id === 'origo.json-tools');
+  const statsPlugin = store.list().find(p => p.manifest.id === 'origo.code-stats');
+
+  const formatMessages = await runWorker(path.join(workspace, 'examples/plugins/json-tools'), jsonPlugin.manifest,
+    'command', 'origo.json-tools.format', '{"b":1,"a":[2,3]}');
+  assert.equal(formatMessages.find(m => m.type === 'done').exitCode, 0);
+  assert.equal(formatMessages.find(m => m.type === 'result').result.edit.text, '{\n  "b": 1,\n  "a": [\n    2,\n    3\n  ]\n}\n');
+
+  const statsMessages = await runWorker(path.join(workspace, 'examples/plugins/code-stats'), statsPlugin.manifest,
+    'command', 'origo.code-stats.analyze', 'const x = 1;\n// TODO: check\n');
+  assert.equal(statsMessages.find(m => m.type === 'done').exitCode, 0);
+  assert(statsMessages.some(m => m.type === 'output' && m.text.includes('待办标记 (TODO/FIXME/XXX): 1')));
 });
 
 (async()=>{
