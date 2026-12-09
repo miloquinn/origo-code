@@ -10,13 +10,6 @@ struct Settings {
   private removeThemeListener?: () => void;
   private settingsScroller: Scroller = new Scroller();
 
-  pageTransition() {
-    PageTransitionEnter({ duration: 240, curve: Curve.EaseOut })
-      .slide(SlideEffect.Right)
-    PageTransitionExit({ duration: 240, curve: Curve.EaseIn })
-      .slide(SlideEffect.Right)
-  }
-
   aboutToAppear(): void {
     this.currentTheme = ThemeService.getInstance().getCurrentTheme();
     this.removeThemeListener?.();

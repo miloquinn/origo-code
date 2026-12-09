@@ -12,12 +12,6 @@ import { GITHUB_REPO_URL, GITHUB_REPO_LABEL, openExternalUrl } from '../common/A
 @Entry
 @Component
 struct Help {
-  pageTransition() {
-    PageTransitionEnter({ duration: 240, curve: Curve.EaseOut })
-      .slide(SlideEffect.Right)
-    PageTransitionExit({ duration: 240, curve: Curve.EaseIn })
-      .slide(SlideEffect.Right)
-  }
   @State currentTheme: Theme = ThemeService.getInstance().getCurrentTheme();
   @StorageProp('topRectHeight') topRectHeight: number = 0;
   @StorageProp('bottomRectHeight') bottomRectHeight: number = 0;

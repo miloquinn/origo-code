@@ -34,6 +34,7 @@ import { CodeTemplate, CodeTemplateData } from '../models/CodeTemplateModel';
 import { NewFileDialog } from '../components/NewFileDialog';
 import { TemplateDialog } from '../components/TemplateDialog';
 import { LetterDialog } from '../components/LetterDialog';
+import { nativeSpringCurve } from '../components/NativeUIPrimitives';
 import { ResponsiveLayout, EditorState, EditorCallbacks } from '../components/layouts/ResponsiveLayout';
 import { EditorControllerBridge, SearchMatchSpan } from '../components/CodeEditorView';
 import { DraftSessionService, DraftTabEntry, DraftSessionSnapshot } from '../services/DraftSessionService';
@@ -58,14 +59,6 @@ interface RecentFileEntry {
 @Entry
 @Component
 struct CodeEditor {
-  // 页面转场动画 - 统一的滑动效果
-  pageTransition() {
-    PageTransitionEnter({ duration: 240, curve: Curve.EaseOut })
-      .slide(SlideEffect.Right)
-    PageTransitionExit({ duration: 240, curve: Curve.EaseIn })
-      .slide(SlideEffect.Right)
-  }
-  
   // 多标签状态
   @State tabs: FileTab[] = [];
   @State currentTabId: string = '';
@@ -434,8 +427,7 @@ struct CodeEditor {
 
     if (animate) {
       this.getUIContext().animateTo({
-        duration: 300,
-        curve: Curve.EaseInOut
+        curve: nativeSpringCurve()
       }, update);
     } else {
       update();
@@ -775,9 +767,8 @@ struct CodeEditor {
    * 切换主题（带动画）
    */
   private cycleTheme() {
-    this.getUIContext().animateTo({ 
-      duration: 300, 
-      curve: Curve.EaseInOut 
+    this.getUIContext().animateTo({
+      curve: nativeSpringCurve()
     }, () => {
       const nextTheme = this.themeService.getNextTheme();
       this.themeService.switchTheme(nextTheme.id);
@@ -1097,8 +1088,7 @@ struct CodeEditor {
       },
       onToggleSearchBar: (): void => {
         this.getUIContext().animateTo({
-          duration: 250,
-          curve: Curve.EaseInOut
+          curve: nativeSpringCurve()
         }, () => {
           this.showSearchBar = !this.showSearchBar;
         });
@@ -1242,8 +1232,7 @@ struct CodeEditor {
         // Ctrl + F : 搜索
         if (event.keyCode === 2034 && this.isCtrlPressed) {
           this.getUIContext().animateTo({
-            duration: 250,
-            curve: Curve.EaseInOut
+            curve: nativeSpringCurve()
           }, () => {
             this.showSearchBar = true;
           });
@@ -1761,8 +1750,7 @@ struct CodeEditor {
         break;
       case 'search':
         this.getUIContext().animateTo({
-          duration: 250,
-          curve: Curve.EaseInOut
+          curve: nativeSpringCurve()
         }, () => {
           this.showSearchBar = true;
         });
@@ -2459,9 +2447,8 @@ struct CodeEditor {
    * 切换文件浏览器显示
    */
     private toggleFileBrowser() {
-      this.getUIContext().animateTo({ 
-        duration: 350, 
-        curve: Curve.EaseInOut 
+      this.getUIContext().animateTo({
+        curve: nativeSpringCurve()
       }, () => {
         this.showFileBrowser = !this.showFileBrowser;
         this.sidebarWidth = this.showFileBrowser ? 200 : 0;

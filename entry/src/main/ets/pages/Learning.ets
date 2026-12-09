@@ -36,12 +36,6 @@ class SampleDef {
 @Entry
 @Component
 struct Learning {
-  pageTransition() {
-    PageTransitionEnter({ duration: 240, curve: Curve.EaseOut })
-      .slide(SlideEffect.Right)
-    PageTransitionExit({ duration: 240, curve: Curve.EaseIn })
-      .slide(SlideEffect.Right)
-  }
   @State currentTheme: Theme = ThemeService.getInstance().getCurrentTheme();
   @State samples: SampleFile[] = [];
   @StorageProp('topRectHeight') topRectHeight: number = 0;

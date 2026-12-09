@@ -11,14 +11,6 @@ import { common } from '@kit.AbilityKit';
 @Entry
 @Component
 struct Agreement {
-  // 页面转场动画 - 统一的滑动效果
-  pageTransition() {
-    PageTransitionEnter({ duration: 240, curve: Curve.EaseOut })
-      .slide(SlideEffect.Right)
-    PageTransitionExit({ duration: 240, curve: Curve.EaseIn })
-      .slide(SlideEffect.Right)
-  }
-
   @State isAgreed: boolean = false;
   @State isLoading: boolean = true;
   @StorageProp('topRectHeight') topRectHeight: number = 0;

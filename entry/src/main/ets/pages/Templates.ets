@@ -12,12 +12,6 @@ import { CodeTemplate, CodeTemplateData } from '../models/CodeTemplateModel';
 @Entry
 @Component
 struct Templates {
-  pageTransition() {
-    PageTransitionEnter({ duration: 240, curve: Curve.EaseOut })
-      .slide(SlideEffect.Right)
-    PageTransitionExit({ duration: 240, curve: Curve.EaseIn })
-      .slide(SlideEffect.Right)
-  }
   @State currentTheme: Theme = ThemeService.getInstance().getCurrentTheme();
   @State categories: string[] = [];
   @State activeCategory: string = 'ALL';

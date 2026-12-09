@@ -63,7 +63,8 @@ def visible_id(control):
 
 def install(filename, plugin_id):
     menu('插件管理')
-    click_id('plugin-package-' + filename)
+    click_id('segment-tab-2')
+    visible_id('plugin-package-' + filename)
     find_id('plugins-install', timeout=30)
     visible_id('plugins-install')
     check('explicit install completes: ' + plugin_id,
