@@ -25,7 +25,7 @@ require.extensions['.ets'] = (module, filename) => module._compile(ts.transpileM
 
 const workspace = path.resolve(__dirname, '..');
 const source = path.join(workspace, 'entry/src/main/ets');
-const { parsePluginManifest } = require(path.join(source, 'core/plugins/PluginProtocol.ets'));
+const { parsePluginManifest, resolvePluginSettings } = require(path.join(source, 'core/plugins/PluginProtocol.ets'));
 const { inspectPluginArchive } = require(path.join(source, 'core/plugins/PluginArchive.ets'));
 const { parsePluginCatalog, compareVersions } = require(path.join(source, 'core/plugins/PluginCatalog.ets'));
 const helloPackage = path.join(workspace, 'build/plugins/community.hello-1.0.0.origo-plugin');
@@ -227,7 +227,8 @@ async function runWorker(directory, manifest, action, handler, code='', extra={}
   vm.runInContext(fs.readFileSync(path.join(workspace,'entry/src/main/resources/rawfile/runtime/worker.js'),'utf8'),scope);
   await scope.onmessage({data:{code,fileName:'main.c',language:'c',stdin:'',args:[],
     plugin:{assetBase:base,main:manifest.main,action,handler,capabilities:manifest.capabilities,
-      files:manifest.files.map(f=>f.path),document:{uri:'plugin-test:doc',version:7,languageId:'text',text:code}},
+      files:manifest.files.map(f=>f.path),settings:extra.pluginSettings||{},
+      document:{uri:'plugin-test:doc',version:7,languageId:'text',text:code}},
     ...extra}});
   return messages;
 }
@@ -332,7 +333,7 @@ test('online catalog parser validates metadata, hashes, HTTPS URLs and versions'
   })), /哈希/);
 });
 test('official json-tools and code-stats plugins package, install and execute in Worker', async () => {
-  const jsonPkg = path.join(workspace, 'build/plugins/origo.json-tools-1.0.0.origo-plugin');
+  const jsonPkg = path.join(workspace, 'build/plugins/origo.json-tools-1.1.0.origo-plugin');
   const statsPkg = path.join(workspace, 'build/plugins/origo.code-stats-1.0.0.origo-plugin');
   const jsonCand = await store.prepare(jsonPkg);
   store.install(jsonCand);
@@ -341,15 +342,82 @@ test('official json-tools and code-stats plugins package, install and execute in
   const jsonPlugin = store.list().find(p => p.manifest.id === 'origo.json-tools');
   const statsPlugin = store.list().find(p => p.manifest.id === 'origo.code-stats');
 
+  // Default settings (2 spaces, sortKeys=false)
+  const defaults = store.getPluginSettings('origo.json-tools');
+  assert.equal(defaults.indent, '2');
+  assert.equal(defaults.sortKeys, false);
+
   const formatMessages = await runWorker(path.join(workspace, 'examples/plugins/json-tools'), jsonPlugin.manifest,
-    'command', 'origo.json-tools.format', '{"b":1,"a":[2,3]}');
+    'command', 'origo.json-tools.format', '{"b":1,"a":[2,3]}',
+    { pluginSettings: defaults });
   assert.equal(formatMessages.find(m => m.type === 'done').exitCode, 0);
   assert.equal(formatMessages.find(m => m.type === 'result').result.edit.text, '{\n  "b": 1,\n  "a": [\n    2,\n    3\n  ]\n}\n');
+
+  // Persist custom settings in data.json and apply inside Worker
+  const saved = store.savePluginSettings('origo.json-tools', { indent: '4', sortKeys: true });
+  assert.equal(saved.indent, '4');
+  assert.equal(saved.sortKeys, true);
+  assert.equal(store.getPluginSettings('origo.json-tools').indent, '4');
+
+  const customMessages = await runWorker(path.join(workspace, 'examples/plugins/json-tools'), jsonPlugin.manifest,
+    'command', 'origo.json-tools.format', '{"b":1,"a":[2,3]}',
+    { pluginSettings: store.getPluginSettings('origo.json-tools') });
+  assert.equal(customMessages.find(m => m.type === 'done').exitCode, 0);
+  assert.equal(customMessages.find(m => m.type === 'result').result.edit.text, '{\n    "a": [\n        2,\n        3\n    ],\n    "b": 1\n}\n');
 
   const statsMessages = await runWorker(path.join(workspace, 'examples/plugins/code-stats'), statsPlugin.manifest,
     'command', 'origo.code-stats.analyze', 'const x = 1;\n// TODO: check\n');
   assert.equal(statsMessages.find(m => m.type === 'done').exitCode, 0);
   assert(statsMessages.some(m => m.type === 'output' && m.text.includes('待办标记 (TODO/FIXME/XXX): 1')));
+});
+
+test('manifest validates settings schema and resolvePluginSettings ignores invalid values', () => {
+  const original = packageManifest(fs.readFileSync(path.join(workspace, 'build/plugins/origo.json-tools-1.1.0.origo-plugin')));
+  assert.equal(original.settings.length, 2);
+  const resolved = resolvePluginSettings(original, { indent: 'invalid_opt', sortKeys: 'not-bool', unknown: 123 });
+  assert.equal(resolved.indent, '2');
+  assert.equal(resolved.sortKeys, false);
+  for (const mutate of [
+    m => m.settings = [{ key: '1bad', title: 'X', type: 'toggle', default: false }],
+    m => m.settings = [{ key: 'ok', title: 'X', type: 'select', options: ['a'], default: 'b' }],
+    m => m.settings = [{ key: 'dup', title: 'A', type: 'toggle', default: false }, { key: 'dup', title: 'B', type: 'toggle', default: true }]
+  ]) {
+    const m = structuredClone(original); mutate(m);
+    assert.throws(() => parsePluginManifest(JSON.stringify(m)));
+  }
+});
+
+test('workspace .origo/plugins hot-reload preserves data.json and scaffold CLI produces valid package', async () => {
+  const wsDir = path.join(temporary, 'workspace');
+  const devDir = path.join(wsDir, '.origo', 'plugins', 'demo.scaffold');
+  execFileSync(pythonBin, [
+    path.join(workspace, 'scripts/create-plugin.py'),
+    'demo.scaffold',
+    '--name', '脚手架测试',
+    '--author', 'TestAuthor',
+    '--out', devDir
+  ]);
+  const discovered = store.scanWorkspaceDevPlugins(wsDir);
+  assert.equal(discovered.length, 1);
+  assert.equal(discovered[0].id, 'demo.scaffold');
+
+  const installed = await store.installFromDirectory(devDir);
+  assert.equal(installed.manifest.id, 'demo.scaffold');
+  store.savePluginSettings('demo.scaffold', { banner: '// CUSTOM_BANNER' });
+
+  // Hot-reload again after modifying main.js without re-packaging
+  fs.appendFileSync(path.join(devDir, 'main.js'), '\n// hot-reloaded\n');
+  const reloaded = await store.installFromDirectory(devDir);
+  assert.notEqual(reloaded.revision, installed.revision);
+  assert.equal(store.getPluginSettings('demo.scaffold').banner, '// CUSTOM_BANNER');
+
+  // Package via CLI and validate archive
+  const pkgOut = path.join(temporary, 'demo.scaffold-1.0.0.origo-plugin');
+  execFileSync(pythonBin, [path.join(workspace, 'scripts/package-plugin.py'), devDir, pkgOut]);
+  assert(packageManifest(fs.readFileSync(pkgOut)).files.some(f => f.path === 'main.js'));
+
+  // Validate Obsidian community-plugins.json registry script
+  execFileSync(pythonBin, [path.join(workspace, 'scripts/sync-plugin-catalog.py'), '--check']);
 });
 
 (async()=>{

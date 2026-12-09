@@ -3,11 +3,16 @@ import { fileIo } from '@kit.CoreFileKit';
 import zlib from '@ohos.zlib';
 import { cryptoFramework } from '@kit.CryptoArchitectureKit';
 import { inspectPluginArchive, PluginArchiveEntry } from '../core/plugins/PluginArchive';
-import { InstalledPlugin, PluginManifest, PluginRunner, parsePluginManifest, validPluginPath } from '../core/plugins/PluginProtocol';
+import {
+  InstalledPlugin, PluginFile, PluginManifest, PluginRunner, PluginSettingsValues,
+  parsePluginManifest, resolvePluginSettings, validPluginPath
+} from '../core/plugins/PluginProtocol';
 
 export interface PluginCandidate { manifest: PluginManifest; staging: string; }
 export interface SelectedPluginRunner { plugin: InstalledPlugin; runner: PluginRunner; }
+export interface WorkspaceDevPlugin { id: string; name: string; version: string; dirPath: string; }
 interface RegistryEntry { id: string; revision: string; enabled: boolean; installedAt: number; }
+const DEV_IGNORED_ENTRIES: string[] = ['.git', '.github', '.DS_Store', 'node_modules', '__pycache__'];
 
 export class PluginStore {
   private static instance: PluginStore = new PluginStore();
@@ -200,6 +205,147 @@ export class PluginStore {
     if (!old) { return; }
     this.persist(this.plugins.filter((plugin: InstalledPlugin) => plugin.manifest.id !== id));
     this.removeRevision(old);
+    this.removeSettingsFile(id);
+  }
+  getPluginSettings(id: string): PluginSettingsValues {
+    this.ready();
+    const plugin = this.plugins.find((item: InstalledPlugin) => item.manifest.id === id);
+    if (!plugin) { return {}; }
+    let saved: PluginSettingsValues | undefined;
+    const settingsPath = this.root + '/' + id + '/data.json';
+    if (fileIo.accessSync(settingsPath)) {
+      try {
+        const parsed = JSON.parse(fileIo.readTextSync(settingsPath)) as PluginSettingsValues;
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          saved = parsed;
+        }
+      } catch (_) {}
+    }
+    return resolvePluginSettings(plugin.manifest, saved);
+  }
+  savePluginSettings(id: string, values: PluginSettingsValues): PluginSettingsValues {
+    this.ready();
+    const plugin = this.plugins.find((item: InstalledPlugin) => item.manifest.id === id);
+    if (!plugin) { throw new Error('插件不存在'); }
+    const normalized = resolvePluginSettings(plugin.manifest, values);
+    const parent = this.root + '/' + id;
+    this.mkdir(parent);
+    const settingsPath = parent + '/data.json';
+    const temporary = parent + '/data-' + this.token() + '.json';
+    const file = fileIo.openSync(temporary, fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
+    try {
+      fileIo.writeSync(file.fd, JSON.stringify(normalized, null, 2));
+      fileIo.fsyncSync(file.fd);
+    } finally { fileIo.closeSync(file); }
+    try { fileIo.renameSync(temporary, settingsPath); }
+    catch (error) { try { fileIo.unlinkSync(temporary); } catch (_) {} throw error as Error; }
+    return normalized;
+  }
+  scanWorkspaceDevPlugins(workspaceDir: string): WorkspaceDevPlugin[] {
+    if (!workspaceDir) { return []; }
+    const devRoot = workspaceDir.replace(/\/+$/, '') + '/.origo/plugins';
+    if (!fileIo.accessSync(devRoot)) { return []; }
+    try {
+      if (!fileIo.statSync(devRoot).isDirectory()) { return []; }
+    } catch (_) { return []; }
+    const result: WorkspaceDevPlugin[] = [];
+    let entries: string[] = [];
+    try { entries = fileIo.listFileSync(devRoot); } catch (_) { return []; }
+    entries.sort().forEach((name: string) => {
+      if (DEV_IGNORED_ENTRIES.includes(name) || name.startsWith('.')) { return; }
+      const dirPath = devRoot + '/' + name;
+      const manifestPath = dirPath + '/manifest.json';
+      try {
+        if (!fileIo.statSync(dirPath).isDirectory() || !fileIo.accessSync(manifestPath)) { return; }
+        const parsed = JSON.parse(fileIo.readTextSync(manifestPath)) as PluginManifest;
+        if (parsed && typeof parsed.id === 'string' && typeof parsed.name === 'string' && typeof parsed.version === 'string') {
+          result.push({ id: parsed.id, name: parsed.name, version: parsed.version, dirPath });
+        }
+      } catch (_) {}
+    });
+    return result;
+  }
+  async installFromDirectory(dirPath: string): Promise<InstalledPlugin> {
+    this.mutable();
+    if (!dirPath || !fileIo.accessSync(dirPath) || !fileIo.statSync(dirPath).isDirectory()) {
+      throw new Error('开发插件目录不存在');
+    }
+    const manifestPath = dirPath + '/manifest.json';
+    if (!fileIo.accessSync(manifestPath)) {
+      throw new Error('开发插件目录缺少 manifest.json');
+    }
+    const rawManifest = JSON.parse(fileIo.readTextSync(manifestPath)) as PluginManifest;
+    const files: PluginFile[] = [];
+    const seen = new Set<string>();
+    let totalBytes = 0;
+    await this.collectDirectoryFiles(dirPath, '', files, seen, (bytes: number) => { totalBytes += bytes; });
+    if (files.length === 0 || files.length > 1024 || totalBytes > 134217728) {
+      throw new Error('开发插件目录文件数量或体积超出限制');
+    }
+    rawManifest.files = files;
+    const manifestJson = JSON.stringify(rawManifest, null, 2);
+    const manifest = parsePluginManifest(manifestJson);
+    const staging = this.cache + '/' + this.token();
+    const content = staging + '/content';
+    this.mkdir(content);
+    try {
+      const mFile = fileIo.openSync(content + '/manifest.json',
+        fileIo.OpenMode.CREATE | fileIo.OpenMode.WRITE_ONLY | fileIo.OpenMode.TRUNC);
+      try {
+        fileIo.writeSync(mFile.fd, manifestJson);
+        fileIo.fsyncSync(mFile.fd);
+      } finally { fileIo.closeSync(mFile); }
+      for (const file of manifest.files) {
+        const dest = content + '/' + file.path;
+        const slash = dest.lastIndexOf('/');
+        if (slash > 0) { this.mkdir(dest.substring(0, slash)); }
+        const srcFile = fileIo.openSync(dirPath + '/' + file.path, fileIo.OpenMode.READ_ONLY);
+        try { await fileIo.copyFile(srcFile.fd, dest); } finally { fileIo.closeSync(srcFile); }
+      }
+      const candidate: PluginCandidate = { manifest, staging };
+      this.pending.set(staging, candidate);
+      this.install(candidate);
+      const installed = this.plugins.find((item: InstalledPlugin) => item.manifest.id === manifest.id);
+      if (!installed) { throw new Error('热重载后未找到已安装插件'); }
+      return installed;
+    } catch (error) {
+      this.pending.delete(staging);
+      this.removeStaging(staging);
+      throw error as Error;
+    }
+  }
+  private async collectDirectoryFiles(rootDir: string, relativePrefix: string, files: PluginFile[],
+    seen: Set<string>, addBytes: (bytes: number) => void): Promise<void> {
+    const currentDir = relativePrefix ? rootDir + '/' + relativePrefix : rootDir;
+    const names = fileIo.listFileSync(currentDir).sort();
+    for (const name of names) {
+      if (DEV_IGNORED_ENTRIES.includes(name)) { continue; }
+      const relative = relativePrefix ? relativePrefix + '/' + name : name;
+      if (relative === 'manifest.json') { continue; }
+      const fullPath = rootDir + '/' + relative;
+      const stat = fileIo.statSync(fullPath);
+      if (stat.isDirectory()) {
+        await this.collectDirectoryFiles(rootDir, relative, files, seen, addBytes);
+        continue;
+      }
+      if (!stat.isFile()) { continue; }
+      if (!validPluginPath(relative) || seen.has(relative.toLowerCase())) {
+        throw new Error('开发插件包含非法或大小写冲突路径：' + relative);
+      }
+      if (stat.size > 67108864) {
+        throw new Error('开发插件单个文件超过 64 MiB：' + relative);
+      }
+      seen.add(relative.toLowerCase());
+      const sha256 = await this.hash(fullPath);
+      files.push({ path: relative, bytes: stat.size, sha256 });
+      addBytes(stat.size);
+    }
+  }
+  private removeSettingsFile(id: string): void {
+    const settingsPath = this.root + '/' + id + '/data.json';
+    if (settingsPath.startsWith(this.root + '/') && fileIo.accessSync(settingsPath)) {
+      try { fileIo.unlinkSync(settingsPath); } catch (_) {}
+    }
   }
   private removeRevision(plugin: InstalledPlugin): void {
     const directory = this.root + '/' + plugin.manifest.id + '/' + plugin.revision;

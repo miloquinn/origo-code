@@ -2,6 +2,17 @@ import { LanguageDefinition } from '../languages/LanguageDefinition';
 import { DocumentSnapshot } from '../document/TextDocument';
 
 export type PluginCapability = 'commands' | 'languages' | 'documents.read' | 'documents.write' | 'runners' | 'artifacts';
+export type PluginSettingType = 'toggle' | 'text' | 'number' | 'select';
+export type PluginSettingValue = boolean | string | number;
+export type PluginSettingsValues = Record<string, PluginSettingValue>;
+export interface PluginSettingField {
+  key: string;
+  title: string;
+  description?: string;
+  type: PluginSettingType;
+  default: PluginSettingValue;
+  options?: string[];
+}
 export interface PluginFile { path: string; bytes: number; sha256: string; }
 export interface PluginCommand { id: string; title: string; }
 export interface PluginRunner { id: string; title: string; languages: string[]; operations: string[]; timeoutMs: number; }
@@ -22,6 +33,7 @@ export interface PluginManifest {
   main: string;
   capabilities: PluginCapability[];
   contributes: PluginContributions;
+  settings?: PluginSettingField[];
   files: PluginFile[];
 }
 export interface InstalledPlugin {
@@ -41,6 +53,7 @@ export interface PluginInvocation {
   capabilities: PluginCapability[];
   files: string[];
   document?: DocumentSnapshot;
+  settings?: PluginSettingsValues;
 }
 
 export function validPluginPath(path: string): boolean {
@@ -121,6 +134,30 @@ export function parsePluginManifest(source: string): PluginManifest {
     requireValue(!runner.operations.includes('build') || capabilities.has('artifacts'), '编译操作需要产物能力');
     requireValue(Number.isInteger(runner.timeoutMs) && runner.timeoutMs >= 1000 && runner.timeoutMs <= 60000, '运行器超时');
   });
+  if (m.settings !== undefined) {
+    requireValue(Array.isArray(m.settings) && m.settings.length <= 32, '设置项列表');
+    const settingKeys = new Set<string>();
+    m.settings.forEach((field: PluginSettingField) => {
+      requireValue(!!field && text(field.key, 64) && /^[a-zA-Z][a-zA-Z0-9_-]{0,63}$/.test(field.key) &&
+        !settingKeys.has(field.key), '设置项键名');
+      settingKeys.add(field.key);
+      requireValue(text(field.title, 96), '设置项标题');
+      requireValue(field.description === undefined || text(field.description, 256, true), '设置项说明');
+      requireValue(['toggle', 'text', 'number', 'select'].includes(field.type), '设置项类型');
+      if (field.type === 'toggle') {
+        requireValue(typeof field.default === 'boolean', '开关设置默认值须为布尔值');
+      } else if (field.type === 'number') {
+        requireValue(typeof field.default === 'number' && Number.isFinite(field.default), '数值设置默认值须为有限数字');
+      } else if (field.type === 'text') {
+        requireValue(typeof field.default === 'string' && field.default.length <= 1024, '文本设置默认值');
+      } else {
+        requireValue(Array.isArray(field.options) && field.options.length > 0 && field.options.length <= 32 &&
+          field.options.every((option: string) => text(option, 128)), '下拉选项列表');
+        requireValue(typeof field.default === 'string' && !!field.options && field.options.includes(field.default),
+          '下拉设置默认值须在选项内');
+      }
+    });
+  }
   requireValue(Array.isArray(m.files) && m.files.length > 0 && m.files.length <= 1024, '包内文件列表');
   const paths = new Set<string>();
   let total = 0;
@@ -134,4 +171,35 @@ export function parsePluginManifest(source: string): PluginManifest {
   });
   requireValue(total <= 268435456 && m.files.some((file: PluginFile) => file.path === m.main), '总大小或缺少入口');
   return m;
+}
+
+export function resolvePluginSettings(manifest: PluginManifest,
+  saved?: PluginSettingsValues): PluginSettingsValues {
+  const resolved: PluginSettingsValues = {};
+  if (!manifest.settings || manifest.settings.length === 0) {
+    return resolved;
+  }
+  manifest.settings.forEach((field: PluginSettingField) => {
+    const candidate = saved ? saved[field.key] : undefined;
+    if (candidate !== undefined) {
+      if (field.type === 'toggle' && typeof candidate === 'boolean') {
+        resolved[field.key] = candidate;
+        return;
+      }
+      if (field.type === 'number' && typeof candidate === 'number' && Number.isFinite(candidate)) {
+        resolved[field.key] = candidate;
+        return;
+      }
+      if (field.type === 'text' && typeof candidate === 'string' && candidate.length <= 1024) {
+        resolved[field.key] = candidate;
+        return;
+      }
+      if (field.type === 'select' && typeof candidate === 'string' && field.options?.includes(candidate)) {
+        resolved[field.key] = candidate;
+        return;
+      }
+    }
+    resolved[field.key] = field.default;
+  });
+  return resolved;
 }

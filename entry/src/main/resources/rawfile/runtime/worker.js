@@ -228,6 +228,9 @@ async function runPlugin(request) {
       if (!response.ok) throw new Error('插件资源读取失败：' + path);
       return response.text();
     },
+    getSettings() {
+      return invocation.settings ? structuredClone(invocation.settings) : {};
+    },
     getActiveDocument() {
       need('documents.read');
       return invocation.document ? structuredClone(invocation.document) : null;

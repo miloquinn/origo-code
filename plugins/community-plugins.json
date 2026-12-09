@@ -1,0 +1,38 @@
+[
+  {
+    "id": "community.c-wasm",
+    "name": "C / C++ 本地工具链",
+    "author": "Origo 社区示例",
+    "description": "使用打包在插件内的 Clang / WASM 工具链在设备本地编译并运行 GNU C17 与 C++20 程序，可导出 WASI 产物。",
+    "repo": "miloquinn/origo-code",
+    "category": "编译器 / 语言",
+    "languages": ["c", "cpp"]
+  },
+  {
+    "id": "origo.json-tools",
+    "name": "JSON 工具箱",
+    "author": "Origo 官方插件",
+    "description": "提供 JSON 格式化、键排序、一键压缩与语法校验命令，支持在插件设置中自定义缩进风格。",
+    "repo": "miloquinn/origo-code",
+    "category": "效率工具",
+    "languages": ["json"]
+  },
+  {
+    "id": "origo.code-stats",
+    "name": "代码统计分析",
+    "author": "Origo 官方插件",
+    "description": "统计当前文档总行数、非空代码行、注释行、字符数与 TODO/FIXME 待办标记，帮助快速评估文件规模。",
+    "repo": "miloquinn/origo-code",
+    "category": "效率工具",
+    "languages": []
+  },
+  {
+    "id": "community.hello",
+    "name": "插件开发示例",
+    "author": "Origo 社区示例",
+    "description": "演示 Worker SDK 的最小命令插件示例，可在当前文档末尾追加标记。",
+    "repo": "miloquinn/origo-code",
+    "category": "开发示例",
+    "languages": []
+  }
+]

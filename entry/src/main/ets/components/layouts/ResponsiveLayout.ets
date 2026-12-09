@@ -60,6 +60,7 @@ export interface EditorState {
 
   // UI 状态
   currentTheme: Theme;
+  showCommandPalette: boolean;
   showSearchBar: boolean;
   searchText: string;
   replaceText: string;
@@ -96,6 +97,7 @@ export interface EditorCallbacks {
   onNewTab: () => void;
 
   // 工具栏操作
+  onToggleCommandPalette: () => void;
   onToggleFileBrowser: () => void;
   onOpenSettings: () => void;
   onEditorPreferencesChange: () => void;

@@ -11,6 +11,17 @@ export interface CatalogFetchResult {
   sourceUrl: string;
 }
 
+interface GitHubReleaseAsset {
+  name?: string;
+  size?: number;
+  browser_download_url?: string;
+}
+
+interface GitHubLatestRelease {
+  tag_name?: string;
+  assets?: GitHubReleaseAsset[];
+}
+
 export class PluginMarketplaceService {
   private static instance: PluginMarketplaceService = new PluginMarketplaceService();
 
@@ -120,6 +131,80 @@ export class PluginMarketplaceService {
       }
     }
     throw new Error(lastError);
+  }
+
+  normalizeGitHubRepo(input: string): string {
+    let trimmed = input.trim();
+    trimmed = trimmed.replace(/^https?:\/\/github\.com\//i, '').replace(/\/+$/, '').replace(/\.git$/i, '');
+    if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(trimmed)) {
+      throw new Error('请输入有效的 GitHub 仓库地址，例如 owner/repo');
+    }
+    return trimmed;
+  }
+
+  async downloadFromGitHubRepo(
+    context: common.UIAbilityContext,
+    repoInput: string,
+    onProgress?: (receivedBytes: number, totalBytes: number) => void
+  ): Promise<string> {
+    const slug = this.normalizeGitHubRepo(repoInput);
+    const repoName = slug.split('/')[1].toLowerCase();
+    const apiUrl = `https://api.github.com/repos/${slug}/releases/latest`;
+    const client = http.createHttp();
+    let release: GitHubLatestRelease;
+    try {
+      const response = await client.request(apiUrl, {
+        method: http.RequestMethod.GET,
+        expectDataType: http.HttpDataType.STRING,
+        header: { 'User-Agent': 'origo-code', 'Accept': 'application/vnd.github+json' },
+        connectTimeout: 10000,
+        readTimeout: 15000
+      });
+      if (response.responseCode === 404) {
+        throw new Error(`未在 ${slug} 找到已发布的 Release`);
+      }
+      if (response.responseCode < 200 || response.responseCode >= 300 || typeof response.result !== 'string') {
+        throw new Error(`GitHub API 返回状态 ${response.responseCode}`);
+      }
+      release = JSON.parse(response.result) as GitHubLatestRelease;
+    } finally {
+      client.destroy();
+    }
+
+    const assets = (release.assets ?? []).filter((asset: GitHubReleaseAsset) =>
+      typeof asset.name === 'string' && asset.name.endsWith('.origo-plugin') &&
+      typeof asset.browser_download_url === 'string' && asset.browser_download_url.startsWith('https://'));
+    if (assets.length === 0) {
+      throw new Error(`${slug} 最新 Release 中没有 .origo-plugin 安装包`);
+    }
+    const chosen = assets.find((asset: GitHubReleaseAsset) =>
+      (asset.name ?? '').toLowerCase().includes(repoName)) ?? assets[0];
+    const assetName = chosen.name as string;
+    const downloadUrl = chosen.browser_download_url as string;
+    const expectedBytes = typeof chosen.size === 'number' && chosen.size > 0 ? chosen.size : 0;
+
+    const downloadDir = `${context.cacheDir}/plugin-downloads`;
+    this.ensureDir(downloadDir);
+    const safeFileName = assetName.replace(/[^A-Za-z0-9_.-]/g, '_');
+    const targetPath = `${downloadDir}/${safeFileName}`;
+    const tmpPath = `${targetPath}.${Date.now()}.part`;
+    try {
+      await this.streamUrlToFile(downloadUrl, tmpPath, expectedBytes, onProgress);
+      const stat = fileIo.statSync(tmpPath);
+      if (expectedBytes > 0 && stat.size !== expectedBytes) {
+        throw new Error(`插件大小不匹配：期望 ${expectedBytes} 字节，实际 ${stat.size} 字节`);
+      }
+      if (fileIo.accessSync(targetPath)) {
+        fileIo.unlinkSync(targetPath);
+      }
+      fileIo.renameSync(tmpPath, targetPath);
+      return targetPath;
+    } catch (error) {
+      if (fileIo.accessSync(tmpPath)) {
+        try { fileIo.unlinkSync(tmpPath); } catch (_) {}
+      }
+      throw error as Error;
+    }
   }
 
   private async streamUrlToFile(

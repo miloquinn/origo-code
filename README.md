@@ -34,14 +34,16 @@
 | SQL | SQLite 3.54.0 | 每次新建内存数据库，支持多语句、事务与触发器（展示前 200 行） |
 | C / C++ | 插件 `community.c-wasm` (Clang 22.1.8) | 通过在线插件市场或本地包安装，支持 GNU C17 / C++20 编译运行与 WASI `.wasm` 导出 |
 
-### 4. 在线插件市场 & 可安装插件 API v1
-- **在线插件市场**：从开源目录 `plugins/catalog.json` 获取可用插件，流式下载并逐字节校验精确大小与 **SHA-256**，再交由安装前权限预览卡片确认安装。
+### 4. 在线插件市场 & Obsidian 式插件工作流
+- **在线插件市场与极简注册表**：参考 Obsidian 社区插件机制，作者仅需向 `plugins/community-plugins.json` 提交 PR 声明 `owner/repo`，GitHub Action 自动拉取最新 Release 校验并更新 `plugins/catalog.json`；App 支持搜索下载、**检查全部更新** 与 **GitHub `owner/repo` 直装**（BRAT 试用流）。
+- **工作区热重载 & 声明式插件设置**：支持扫描工作区 `.origo/plugins/<id>/` 一键热重载开发插件；插件可在 `manifest.json` 声明 `settings`（`toggle` / `text` / `number` / `select`），自动渲染原生设置 Sheet 并持久化到 `data.json`，通过 `api.getSettings()` 注入 Worker。
+- **命令面板（`Ctrl+Shift+P`）**：支持模糊搜索编辑器内置命令与所有已启用插件命令，一键触发执行。
 - **官方与示例插件**：
   - `community.c-wasm`：Clang 22.1.8 本地 C/C++ 编译运行与 WASI `.wasm` 产物导出
-  - `origo.json-tools`：JSON 格式化、压缩与语法校验
+  - `origo.json-tools`：JSON 格式化（支持自定义缩进与键名排序设置）、压缩与语法校验
   - `origo.code-stats`：代码行数、词数与 `TODO/FIXME` 统计
   - `community.hello`：最小命令扩展开发示例
-- **本地导入与完整安全边界**：支持系统文件选择器导入 `.origo-plugin`（ZIP32 包校验、路径穿越拦截、全文件 SHA-256 核验、Worker 隔离与资源租约）。
+- **脚手架与安全边界**：运行 `python3 scripts/create-plugin.py <id>` 一键生成独立插件仓库与自动发布 Action；宿主执行 ZIP32 包校验、路径穿越拦截、全文件 SHA-256 核验、Worker 隔离与资源租约。
 
 ---
 

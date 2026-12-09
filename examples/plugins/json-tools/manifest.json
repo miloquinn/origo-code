@@ -5,8 +5,8 @@
   "id": "origo.json-tools",
   "name": "JSON 工具箱",
   "publisher": "Origo 官方插件",
-  "version": "1.0.0",
-  "description": "提供 JSON 格式化（2 空格缩进）、一键压缩与语法校验命令，适合处理配置文件与接口返回体。",
+  "version": "1.1.0",
+  "description": "提供 JSON 格式化、键排序、一键压缩与语法校验命令，支持在插件设置中自定义缩进风格。",
   "main": "main.js",
   "capabilities": ["commands", "documents.read", "documents.write"],
   "contributes": {
@@ -17,5 +17,22 @@
     ],
     "languages": [],
     "runners": []
-  }
+  },
+  "settings": [
+    {
+      "key": "indent",
+      "title": "缩进方式",
+      "description": "选择格式化 JSON 时使用的缩进空格数或制表符。",
+      "type": "select",
+      "options": ["2", "4", "tab"],
+      "default": "2"
+    },
+    {
+      "key": "sortKeys",
+      "title": "按键名排序",
+      "description": "开启后在格式化时自动按字典序排列对象键名。",
+      "type": "toggle",
+      "default": false
+    }
+  ]
 }

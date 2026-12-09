@@ -28,10 +28,11 @@ def package_plugin(source: Path, destination: Path) -> Path:
         if not path.is_file() or path in (destination, temporary):
             continue
         name = path.relative_to(source).as_posix()
-        if name == 'manifest.json':
+        parts = name.split('/')
+        if name == 'manifest.json' or any(p in ('.git', '.github', '.DS_Store', 'node_modules', '__pycache__') for p in parts):
             continue
         if (len(name) > 240 or not re.fullmatch(r'[A-Za-z0-9_.-]+(/[A-Za-z0-9_.-]+)*', name)
-                or any(p in ('.', '..') or p.endswith('.') for p in name.split('/'))
+                or any(p in ('.', '..') or p.endswith('.') for p in parts)
                 or name.lower() in seen):
             raise ValueError(f'Unsafe or ambiguous package path: {name}')
         seen.add(name.lower())

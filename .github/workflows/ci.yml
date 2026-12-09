@@ -53,8 +53,9 @@ jobs:
           ORIGO_TYPESCRIPT: ${{ github.workspace }}/node_modules/typescript
         run: |
           mkdir -p build/plugins
+          python3 scripts/sync-plugin-catalog.py --check
           python3 scripts/package-plugin.py examples/plugins/hello-world build/plugins/community.hello-1.0.0.origo-plugin
-          python3 scripts/package-plugin.py examples/plugins/json-tools build/plugins/origo.json-tools-1.0.0.origo-plugin
+          python3 scripts/package-plugin.py examples/plugins/json-tools build/plugins/origo.json-tools-1.1.0.origo-plugin
           python3 scripts/package-plugin.py examples/plugins/code-stats build/plugins/origo.code-stats-1.0.0.origo-plugin
           node - <<'NODE'
           const assert = require('node:assert/strict');

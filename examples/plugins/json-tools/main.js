@@ -7,6 +7,20 @@ function parseOrReport(document, api) {
   }
 }
 
+function sortJsonKeys(value) {
+  if (Array.isArray(value)) {
+    return value.map(sortJsonKeys);
+  }
+  if (value && typeof value === 'object') {
+    const sorted = {};
+    for (const key of Object.keys(value).sort()) {
+      sorted[key] = sortJsonKeys(value[key]);
+    }
+    return sorted;
+  }
+  return value;
+}
+
 self.origoPlugin = {
   commands: {
     'origo.json-tools.format': (_context, api) => {
@@ -14,8 +28,12 @@ self.origoPlugin = {
       if (!document) { return { exitCode: 1 }; }
       const parsed = parseOrReport(document, api);
       if (parsed === undefined) { return { exitCode: 1 }; }
-      const formatted = JSON.stringify(parsed, null, 2) + '\n';
-      api.log('JSON 已格式化');
+      const settings = typeof api.getSettings === 'function' ? api.getSettings() : {};
+      const indentSetting = settings.indent ?? '2';
+      const indent = indentSetting === 'tab' ? '\t' : (Number(indentSetting) || 2);
+      const target = settings.sortKeys ? sortJsonKeys(parsed) : parsed;
+      const formatted = JSON.stringify(target, null, indent) + '\n';
+      api.log(`JSON 已格式化（缩进：${indentSetting}${settings.sortKeys ? '，已排序键名' : ''}）`);
       return { edit: api.replaceDocument(document, formatted) };
     },
     'origo.json-tools.minify': (_context, api) => {

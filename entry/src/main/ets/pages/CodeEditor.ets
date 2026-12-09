@@ -124,6 +124,7 @@ struct CodeEditor {
   @State workspacePath: string = '';
   
   // 搜索替换状态
+  @State showCommandPalette: boolean = false;
   @State showSearchBar: boolean = false;
   @State searchText: string = '';
   @State replaceText: string = '';
@@ -134,6 +135,7 @@ struct CodeEditor {
   // 键盘状态
   @State isCtrlPressed: boolean = false;
   @State isAltPressed: boolean = false;
+  @State isShiftPressed: boolean = false;
 
   // 用于强制刷新布局的计数器
   @State layoutRefreshCounter: number = 0;
@@ -861,7 +863,8 @@ struct CodeEditor {
       const invocation: PluginInvocation = {
         assetBase: LOCAL_RUNTIME_ORIGIN + prefix,
         main: plugin.manifest.main, action, handler, capabilities: plugin.manifest.capabilities,
-        files: plugin.manifest.files.map((file) => file.path), document
+        files: plugin.manifest.files.map((file) => file.path), document,
+        settings: this.pluginStore.getPluginSettings(plugin.manifest.id)
       };
       const result = await this.codeExecutionService.executeCode(this.webController, document?.text ?? '',
         this.lastRunLanguage, canRead ? this.fileName : 'plugin',
@@ -970,6 +973,7 @@ struct CodeEditor {
 
       // UI 状态
       currentTheme: this.currentTheme,
+      showCommandPalette: this.showCommandPalette,
       showSearchBar: this.showSearchBar,
       searchText: this.searchText,
       replaceText: this.replaceText,
@@ -1027,6 +1031,9 @@ struct CodeEditor {
       },
 
       // 工具栏操作
+      onToggleCommandPalette: (): void => {
+        this.showCommandPalette = !this.showCommandPalette;
+      },
       onToggleFileBrowser: (): void => {
         this.toggleFileBrowser();
       },
@@ -1217,8 +1224,16 @@ struct CodeEditor {
       if (event.keyCode === 2074 || event.keyCode === 2075) { // Alt
         this.isAltPressed = (event.type === KeyType.Down);
       }
+      if (event.keyCode === 2047 || event.keyCode === 2048) { // Shift
+        this.isShiftPressed = (event.type === KeyType.Down);
+      }
 
       if (event.type === KeyType.Down) {
+        // Ctrl + Shift + P : 命令面板
+        if (event.keyCode === 2032 && this.isCtrlPressed && this.isShiftPressed) {
+          this.showCommandPalette = !this.showCommandPalette;
+          return;
+        }
         // Ctrl + S : 保存
         if (event.keyCode === 2056 && this.isCtrlPressed) {
           this.saveFile();
@@ -1766,6 +1781,9 @@ struct CodeEditor {
         break;
       case 'import':
         this.importFileToWorkspace();
+        break;
+      case 'command_palette':
+        this.showCommandPalette = !this.showCommandPalette;
         break;
       case 'settings':
         this.openSettings();

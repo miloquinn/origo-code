@@ -1,13 +1,13 @@
 {
   "formatVersion": 1,
-  "updatedAt": "2026-12-09T05:58:57Z",
+  "updatedAt": "2026-12-09T06:35:46Z",
   "plugins": [
     {
       "id": "community.c-wasm",
-      "name": "C / C++ 本地编译",
-      "publisher": "Origo 示例 / Clang 开源工具链",
+      "name": "C / C++ 本地工具链",
+      "publisher": "Origo 社区示例",
       "version": "1.1.0",
-      "description": "使用随插件提供的 Clang 22.1.8 编译单文件 C17 / C++20 程序，支持标准库、本地运行、标准输入、参数和导出 WASI Preview 1 WebAssembly。",
+      "description": "使用打包在插件内的 Clang / WASM 工具链在设备本地编译并运行 GNU C17 与 C++20 程序，可导出 WASI 产物。",
       "category": "编译器 / 语言",
       "apiVersion": 1,
       "bytes": 29035095,
@@ -31,14 +31,14 @@
       "id": "origo.json-tools",
       "name": "JSON 工具箱",
       "publisher": "Origo 官方插件",
-      "version": "1.0.0",
-      "description": "提供 JSON 格式化（2 空格缩进）、一键压缩与语法校验命令，适合处理配置文件与接口返回体。",
+      "version": "1.1.0",
+      "description": "提供 JSON 格式化、键排序、一键压缩与语法校验命令，支持在插件设置中自定义缩进风格。",
       "category": "效率工具",
       "apiVersion": 1,
-      "bytes": 1286,
-      "sha256": "a52d6e4c6b63fd630f524c539dfcdef204eee07dc89be100b4881d67c012615b",
+      "bytes": 1729,
+      "sha256": "e66ad9891b91d4ec330ceed1e6ad23f8208782e154c1373ff1b08d35c9d585c9",
       "downloadUrls": [
-        "https://github.com/miloquinn/origo-code/releases/download/plugins-v1/origo.json-tools-1.0.0.origo-plugin"
+        "https://github.com/miloquinn/origo-code/releases/download/plugins-v1/origo.json-tools-1.1.0.origo-plugin"
       ],
       "capabilities": [
         "commands",
@@ -55,11 +55,11 @@
       "name": "代码统计分析",
       "publisher": "Origo 官方插件",
       "version": "1.0.0",
-      "description": "统计当前文档总行数、非空行、字符数、词数与 TODO/FIXME 标记，输出至控制台。",
+      "description": "统计当前文档总行数、非空代码行、注释行、字符数与 TODO/FIXME 待办标记，帮助快速评估文件规模。",
       "category": "效率工具",
       "apiVersion": 1,
       "bytes": 1129,
-      "sha256": "675968a3c563424a6cf49dbc06ee935b4f62c10920ab6c3bbf29fb203b7865d1",
+      "sha256": "d2454a50d74b1987665ed13a1ace953833b668ffbdd6017e1fe8703b6da1c151",
       "downloadUrls": [
         "https://github.com/miloquinn/origo-code/releases/download/plugins-v1/origo.code-stats-1.0.0.origo-plugin"
       ],
@@ -72,14 +72,14 @@
     },
     {
       "id": "community.hello",
-      "name": "插件示例",
-      "publisher": "Origo 示例",
+      "name": "插件开发示例",
+      "publisher": "Origo 社区示例",
       "version": "1.0.0",
-      "description": "通过独立插件命令，在当前文档后添加一行标记。",
+      "description": "演示 Worker SDK 的最小命令插件示例，可在当前文档末尾追加标记。",
       "category": "开发示例",
       "apiVersion": 1,
       "bytes": 859,
-      "sha256": "14306eb6ceb400afe07e422b6aee43abc98540df8c23408bbf670b20bdf48d11",
+      "sha256": "ec5c5e5ae59e9fc88f3345a255fa72e7880a26db399d400877251c899dfd37dd",
       "downloadUrls": [
         "https://github.com/miloquinn/origo-code/releases/download/plugins-v1/community.hello-1.0.0.origo-plugin"
       ],

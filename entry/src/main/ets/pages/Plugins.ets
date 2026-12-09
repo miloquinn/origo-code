@@ -3,9 +3,11 @@ import { picker } from '@kit.CoreFileKit';
 import pasteboard from '@ohos.pasteboard';
 import { Theme, ThemeService } from '../services/ThemeService';
 import { NativeScrollPage } from '../components/NativePage';
-import { PluginStore, PluginCandidate } from '../services/PluginStore';
+import { PluginStore, PluginCandidate, WorkspaceDevPlugin } from '../services/PluginStore';
 import { PluginMarketplaceService } from '../services/PluginMarketplaceService';
-import { InstalledPlugin, PluginManifest } from '../core/plugins/PluginProtocol';
+import {
+  InstalledPlugin, PluginManifest, PluginSettingField, PluginSettingsValues, PluginSettingValue
+} from '../core/plugins/PluginProtocol';
 import { CatalogPluginEntry, compareVersions, formatPackageBytes } from '../core/plugins/PluginCatalog';
 import { FileManagerService, FileItem } from '../services/FileManagerService';
 import { GITHUB_REPO_URL, GITHUB_REPO_LABEL, openExternalUrl } from '../common/AppLinks';
@@ -18,6 +20,7 @@ struct Plugins {
   @State candidate: PluginCandidate | undefined = undefined;
   @State busy: boolean = false;
   @State workspacePackages: FileItem[] = [];
+  @State devPlugins: WorkspaceDevPlugin[] = [];
   @State message: string = '';
 
   @State catalogEntries: CatalogPluginEntry[] = [];
@@ -27,6 +30,11 @@ struct Plugins {
   @State marketQuery: string = '';
   @State downloadingId: string = '';
   @State downloadProgress: number = 0;
+
+  @State githubRepoInput: string = '';
+  @State githubInstalling: boolean = false;
+  @State settingsPlugin: InstalledPlugin | undefined = undefined;
+  @State settingsDraft: PluginSettingsValues = {};
 
   private store: PluginStore = PluginStore.getInstance();
   private marketplace: PluginMarketplaceService = PluginMarketplaceService.getInstance();
@@ -45,6 +53,7 @@ struct Plugins {
       if (!files.getCodesDir()) { await files.init(context); }
       this.workspacePackages = files.listFiles().filter((file: FileItem) =>
         !file.isDirectory && file.name.endsWith('.origo-plugin'));
+      this.scanDevPlugins(false);
       this.plugins = this.store.list();
       this.removeListener = this.store.subscribe(() => { this.plugins = this.store.list(); });
       this.loadCatalog(false);
@@ -73,6 +82,111 @@ struct Plugins {
       this.catalogError = error instanceof Error ? error.message : String(error);
     } finally {
       if (this.present) { this.catalogLoading = false; }
+    }
+  }
+
+  private async checkAllUpdates(): Promise<void> {
+    if (this.catalogLoading) { return; }
+    await this.loadCatalog(true);
+    if (!this.present || this.catalogError) { return; }
+    let updatable = 0;
+    this.catalogEntries.forEach((entry: CatalogPluginEntry) => {
+      const installed = this.installedPluginFor(entry.id);
+      if (installed && compareVersions(entry.version, installed.manifest.version) > 0) {
+        updatable++;
+      }
+    });
+    this.message = updatable > 0 ? `发现 ${updatable} 个插件可更新` : '当前已安装插件均为最新版本';
+  }
+
+  private async installFromGitHub(): Promise<void> {
+    if (this.busy || this.githubInstalling) { return; }
+    const input = this.githubRepoInput.trim();
+    if (!input) {
+      this.message = '请输入 GitHub 仓库（例如 owner/repo）';
+      return;
+    }
+    this.busy = true;
+    this.githubInstalling = true;
+    this.downloadProgress = 0;
+    this.message = `正在从 ${input} 获取最新发布包…`;
+    if (this.candidate) { this.store.discard(this.candidate); this.candidate = undefined; }
+    try {
+      const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const filePath = await this.marketplace.downloadFromGitHubRepo(context, input, (received: number, total: number) => {
+        if (!this.present || total <= 0) { return; }
+        this.downloadProgress = Math.min(100, Math.round((received * 100) / total));
+      });
+      if (!this.present) { return; }
+      this.busy = false;
+      this.githubInstalling = false;
+      await this.preparePackage(filePath);
+    } catch (error) {
+      if (this.present) {
+        this.message = error instanceof Error ? error.message : String(error);
+      }
+    } finally {
+      if (this.present) {
+        this.busy = false;
+        this.githubInstalling = false;
+        this.downloadProgress = 0;
+      }
+    }
+  }
+
+  private scanDevPlugins(announce: boolean): void {
+    const workspaceDir = FileManagerService.getInstance().getCodesDir();
+    this.devPlugins = this.store.scanWorkspaceDevPlugins(workspaceDir);
+    if (announce) {
+      this.message = this.devPlugins.length > 0
+        ? `在 .origo/plugins 发现 ${this.devPlugins.length} 个开发插件`
+        : '当前工作区 .origo/plugins 目录下未发现插件';
+    }
+  }
+
+  private async reloadDevPlugin(dev: WorkspaceDevPlugin): Promise<void> {
+    if (this.busy) { return; }
+    this.busy = true;
+    this.message = `正在热重载 ${dev.name}…`;
+    try {
+      const installed = await this.store.installFromDirectory(dev.dirPath);
+      if (!this.present) { return; }
+      this.message = `${installed.manifest.name} 已热重载 (v${installed.manifest.version})`;
+    } catch (error) {
+      if (this.present) {
+        this.message = error instanceof Error ? error.message : String(error);
+      }
+    } finally {
+      if (this.present) { this.busy = false; }
+    }
+  }
+
+  private openPluginSettings(plugin: InstalledPlugin): void {
+    this.settingsDraft = this.store.getPluginSettings(plugin.manifest.id);
+    this.settingsPlugin = plugin;
+  }
+
+  private updateSettingDraft(key: string, value: PluginSettingValue): void {
+    const plugin = this.settingsPlugin;
+    if (!plugin || !plugin.manifest.settings) { return; }
+    const next: PluginSettingsValues = {};
+    plugin.manifest.settings.forEach((field: PluginSettingField) => {
+      const current = this.settingsDraft[field.key];
+      next[field.key] = current !== undefined ? current : field.default;
+    });
+    next[key] = value;
+    this.settingsDraft = next;
+  }
+
+  private savePluginSettings(): void {
+    const plugin = this.settingsPlugin;
+    if (!plugin) { return; }
+    try {
+      this.store.savePluginSettings(plugin.manifest.id, this.settingsDraft);
+      this.settingsPlugin = undefined;
+      this.message = `${plugin.manifest.name} 设置已保存`;
+    } catch (error) {
+      this.message = error instanceof Error ? error.message : String(error);
     }
   }
 
@@ -267,6 +381,14 @@ struct Plugins {
           Text('已缓存').fontSize(12).fontColor(this.theme.colors.textSecondary)
         }
         Blank()
+        Button('检查更新')
+          .id('marketplace-check-updates')
+          .height(32)
+          .fontSize(12)
+          .fontColor(this.theme.colors.text)
+          .backgroundColor(this.theme.colors.surface)
+          .enabled(!this.catalogLoading && !this.busy)
+          .onClick(() => this.checkAllUpdates())
         Button(this.catalogLoading ? '刷新中…' : '刷新')
           .id('marketplace-refresh')
           .height(32)
@@ -325,17 +447,47 @@ struct Plugins {
         }, (entry: CatalogPluginEntry) => entry.id + ':' + entry.version)
       }
 
+      // 从 GitHub 仓库直接安装（测试版 / 社区仓）
+      Column({ space: 10 }) {
+        Text('从 GitHub 仓库安装').fontSize(15).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text)
+        Text('输入作者公开仓库（如 owner/repo），将拉取最新 Release 中的 .origo-plugin 并校验。')
+          .fontSize(12).fontColor(this.theme.colors.textSecondary)
+        Row({ space: 10 }) {
+          TextInput({ text: this.githubRepoInput, placeholder: 'owner/repo 或 GitHub 仓库链接' })
+            .id('market-github-input')
+            .layoutWeight(1)
+            .height(40)
+            .fontSize(14)
+            .fontColor(this.theme.colors.text)
+            .placeholderColor(this.theme.colors.textSecondary)
+            .backgroundColor(this.theme.colors.background)
+            .onChange((value: string) => { this.githubRepoInput = value; })
+          Button(this.githubInstalling ? '获取中…' : '获取')
+            .id('market-github-install')
+            .height(40)
+            .fontSize(13)
+            .enabled(!this.busy && !this.githubInstalling)
+            .onClick(() => this.installFromGitHub())
+        }.width('100%')
+      }.width('100%').alignItems(HorizontalAlign.Start).padding(16)
+        .backgroundColor(this.theme.colors.surface).borderRadius(12)
+
       // 已安装
       Text('已安装').fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text).width('100%')
       if (!this.plugins.length) {
-        Text('还没有安装插件。从上方在线市场获取，或导入本地插件包；安装后命令出现在“更多 → 扩展命令”。')
+        Text('还没有安装插件。从上方在线市场获取，或导入本地插件包；安装后命令出现在“命令面板”与“更多 → 扩展命令”。')
           .fontSize(14).fontColor(this.theme.colors.textSecondary).width('100%')
       }
       ForEach(this.plugins, (plugin: InstalledPlugin) => {
         Column({ space: 10 }) {
           this.manifestDetails(plugin.manifest)
-          Row({ space: 12 }) {
+          Row({ space: 10 }) {
             Text(plugin.enabled ? '已启用' : '已停用').fontSize(13).fontColor(this.theme.colors.textSecondary).layoutWeight(1)
+            if ((plugin.manifest.settings?.length ?? 0) > 0) {
+              Button('设置').id('plugin-settings-' + plugin.manifest.id)
+                .fontColor(this.theme.colors.text).backgroundColor(this.theme.colors.background)
+                .onClick(() => this.openPluginSettings(plugin))
+            }
             Button(plugin.enabled ? '停用' : '启用').id('plugin-toggle-' + plugin.manifest.id).onClick(() => this.toggle(plugin))
             Button('卸载').id('plugin-remove-' + plugin.manifest.id).onClick(() => this.remove(plugin))
           }.width('100%')
@@ -343,10 +495,41 @@ struct Plugins {
           .backgroundColor(this.theme.colors.surface).borderRadius(12)
       }, (plugin: InstalledPlugin) => plugin.manifest.id + ':' + plugin.revision + ':' + plugin.enabled)
 
-      // 本地导入与工作区插件包
-      Text('本地导入').fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text).width('100%')
+      // 本地导入与工作区开发热重载
+      Row({ space: 8 }) {
+        Text('本地导入与工作区热重载').fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text)
+        Blank()
+        Button('扫描工作区')
+          .id('plugin-dev-scan')
+          .height(32)
+          .fontSize(12)
+          .fontColor(this.theme.colors.text)
+          .backgroundColor(this.theme.colors.surface)
+          .enabled(!this.busy)
+          .onClick(() => this.scanDevPlugins(true))
+      }.width('100%')
       Button(this.busy && !this.downloadingId ? '正在校验…' : '从本地导入').id('plugins-import').width('100%')
         .enabled(!this.busy).onClick(() => this.selectPackage())
+      if (this.devPlugins.length > 0) {
+        Column({ space: 10 }) {
+          Text('工作区开发插件 (.origo/plugins)').fontSize(14).fontColor(this.theme.colors.textSecondary)
+          ForEach(this.devPlugins, (dev: WorkspaceDevPlugin) => {
+            Row({ space: 10 }) {
+              Column({ space: 2 }) {
+                Text(dev.name).fontSize(15).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text)
+                Text(`${dev.id} · v${dev.version}`).fontSize(12).fontColor(this.theme.colors.textSecondary)
+              }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+              Button('热重载')
+                .id('plugin-dev-reload-' + dev.id)
+                .height(34)
+                .fontSize(13)
+                .enabled(!this.busy)
+                .onClick(() => this.reloadDevPlugin(dev))
+            }.width('100%')
+          }, (dev: WorkspaceDevPlugin) => dev.id + ':' + dev.version + ':' + dev.dirPath)
+        }.width('100%').alignItems(HorizontalAlign.Start).padding(16)
+          .backgroundColor(this.theme.colors.surface).borderRadius(12)
+      }
       if (this.workspacePackages.length) {
         Column({ space: 8 }) {
           Text('工作区中的插件包').fontSize(14).fontColor(this.theme.colors.textSecondary)
@@ -373,6 +556,74 @@ struct Plugins {
     }.width('100%').alignItems(HorizontalAlign.Start)
   }
 
+  @Builder
+  pluginSettingsSheet() {
+    if (this.settingsPlugin) {
+      Column({ space: 16 }) {
+        ForEach(this.settingsPlugin.manifest.settings ?? [], (field: PluginSettingField) => {
+          Column({ space: 8 }) {
+            if (field.type === 'toggle') {
+              Row({ space: 12 }) {
+                Column({ space: 2 }) {
+                  Text(field.title).fontSize(15).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text)
+                  if (field.description) {
+                    Text(field.description).fontSize(12).fontColor(this.theme.colors.textSecondary)
+                  }
+                }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+                Toggle({
+                  type: ToggleType.Switch,
+                  isOn: Boolean(this.settingsDraft[field.key] ?? field.default)
+                }).onChange((isOn: boolean) => this.updateSettingDraft(field.key, isOn))
+              }.width('100%')
+            } else {
+              Text(field.title).fontSize(15).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text)
+              if (field.description) {
+                Text(field.description).fontSize(12).fontColor(this.theme.colors.textSecondary)
+              }
+              if (field.type === 'select' && field.options) {
+                Flex({ wrap: FlexWrap.Wrap }) {
+                  ForEach(field.options, (option: string) => {
+                    Button(option)
+                      .height(34)
+                      .fontSize(13)
+                      .margin({ right: 8, bottom: 8 })
+                      .fontColor(String(this.settingsDraft[field.key] ?? field.default) === option
+                        ? '#FFFFFF' : this.theme.colors.text)
+                      .backgroundColor(String(this.settingsDraft[field.key] ?? field.default) === option
+                        ? this.theme.colors.primary : this.theme.colors.background)
+                      .onClick(() => this.updateSettingDraft(field.key, option))
+                  }, (option: string) => option)
+                }.width('100%')
+              } else {
+                TextInput({ text: String(this.settingsDraft[field.key] ?? field.default) })
+                  .height(40)
+                  .fontSize(14)
+                  .type(field.type === 'number' ? InputType.Number : InputType.Normal)
+                  .fontColor(this.theme.colors.text)
+                  .backgroundColor(this.theme.colors.background)
+                  .onChange((value: string) => {
+                    if (field.type === 'number') {
+                      const num = Number(value);
+                      if (Number.isFinite(num)) { this.updateSettingDraft(field.key, num); }
+                    } else {
+                      this.updateSettingDraft(field.key, value);
+                    }
+                  })
+              }
+            }
+          }.width('100%').alignItems(HorizontalAlign.Start).padding(14)
+            .backgroundColor(this.theme.colors.surface).borderRadius(12)
+        }, (field: PluginSettingField) => field.key)
+
+        Button('保存设置')
+          .id('plugin-settings-save')
+          .width('100%')
+          .height(44)
+          .onClick(() => this.savePluginSettings())
+      }.width('100%').padding({ left: 20, right: 20, top: 8, bottom: 24 })
+    }
+  }
+
   build() {
     Stack() {
       NativeScrollPage({
@@ -385,5 +636,11 @@ struct Plugins {
         content: () => { this.content(); }
       })
     }.width('100%').height('100%')
+    .bindSheet(this.settingsPlugin !== undefined, this.pluginSettingsSheet, {
+      title: { title: this.settingsPlugin ? `${this.settingsPlugin.manifest.name} · 设置` : '插件设置' },
+      height: SheetSize.FIT_CONTENT,
+      backgroundColor: this.theme.colors.background,
+      onDisappear: () => { this.settingsPlugin = undefined; }
+    })
   }
 }

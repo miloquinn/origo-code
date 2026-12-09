@@ -13,6 +13,8 @@ import { RunConfigPanel } from '../RunConfigPanel';
 import { WorkspaceSearchPanel } from '../WorkspaceSearchPanel';
 import { NativeFileTabBar, NativeFileTab } from '../NativeFileTabBar';
 import { WorkspaceMenuParams, workspaceActionsMenu } from '../NativeWorkspaceMenu';
+import { CommandPaletteSheet, PaletteCommand } from '../CommandPaletteSheet';
+import { CommandDescriptor } from '../../core/extensions/CommandRegistry';
 import { FileItem, FileManagerService } from '../../services/FileManagerService';
 import { FileTab } from '../../models/FileTabModel';
 import { WorkspaceSearchResult } from '../../models/WorkspaceSearchModel';
@@ -659,6 +661,64 @@ export struct NativeWorkspace {
     }
   }
 
+  private buildPaletteCommands(): PaletteCommand[] {
+    const items: PaletteCommand[] = [
+      { id: 'builtin.save', title: '保存文件', category: '文件', shortcut: 'Ctrl+S',
+        action: () => this.callbacks.onSaveFile() },
+      { id: 'builtin.new', title: '新建文件', category: '文件',
+        action: () => this.callbacks.onNewFile() },
+      { id: 'builtin.open', title: '打开文件', category: '文件',
+        action: () => this.callbacks.onOpenFile() },
+      { id: 'builtin.workspace', title: '打开工作区文件夹', category: '文件',
+        action: () => this.callbacks.onOpenWorkspace() },
+      { id: 'builtin.run', title: '运行代码', category: '运行与调试', shortcut: 'Ctrl+Enter',
+        action: () => this.callbacks.onRunCode() },
+      { id: 'builtin.build', title: '构建 / 打包', category: '运行与调试',
+        action: () => this.callbacks.onBuildCode() },
+      { id: 'builtin.run_config', title: '运行配置', category: '运行与调试',
+        action: () => this.callbacks.onToggleRunConfigPanel() },
+      { id: 'builtin.search', title: '查找与替换', category: '编辑', shortcut: 'Ctrl+F',
+        action: () => this.callbacks.onToggleSearchBar() },
+      { id: 'builtin.workspace_search', title: '项目全局搜索', category: '搜索',
+        action: () => this.callbacks.onToggleWorkspaceSearchPanel() },
+      { id: 'builtin.format', title: '格式化代码', category: '编辑',
+        action: () => this.callbacks.onFormatCode() },
+      { id: 'builtin.markdown', title: this.state.showMarkdownPreview ? '关闭 Markdown 预览' : 'Markdown 预览', category: '视图',
+        action: () => this.callbacks.onToggleMarkdownPreview() },
+      { id: 'builtin.plugins', title: '插件管理', category: '插件',
+        action: () => this.callbacks.onOpenPlugins() },
+      { id: 'builtin.artifacts', title: '导出编译产物', category: '运行与调试',
+        action: () => this.callbacks.onOpenBuildArtifacts() },
+      { id: 'builtin.templates', title: '从模板创建', category: '文件',
+        action: () => this.callbacks.onOpenTemplateDialog() },
+      { id: 'builtin.settings', title: '编辑器设置', category: '系统',
+        action: () => this.callbacks.onOpenSettings() }
+    ];
+    this.state.extensionCommands.forEach((command: CommandDescriptor) => {
+      items.push({
+        id: 'plugin.' + command.id,
+        title: command.title,
+        category: '插件命令',
+        action: () => this.callbacks.onExecuteExtensionCommand(command.id)
+      });
+    });
+    return items;
+  }
+
+  @Builder
+  commandPaletteSheet() {
+    CommandPaletteSheet({
+      theme: this.state.currentTheme,
+      commands: this.buildPaletteCommands(),
+      onSelect: (cmd: PaletteCommand) => {
+        if (this.state.showCommandPalette) {
+          this.callbacks.onToggleCommandPalette();
+        }
+        cmd.action();
+      }
+    })
+  }
+
   @Builder
   markdownPreviewSheet() {
     Column() {
@@ -716,6 +776,13 @@ export struct NativeWorkspace {
         backgroundColor: this.state.currentTheme.colors.background,
         onDisappear: () => {
           if (this.state.showMarkdownPreview) { this.callbacks.onToggleMarkdownPreview(); }
+        }
+      })
+      .bindSheet(this.state.showCommandPalette, this.commandPaletteSheet, {
+        title: { title: '命令面板' }, height: SheetSize.LARGE,
+        backgroundColor: this.state.currentTheme.colors.background,
+        onDisappear: () => {
+          if (this.state.showCommandPalette) { this.callbacks.onToggleCommandPalette(); }
         }
       })
     }

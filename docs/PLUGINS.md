@@ -4,15 +4,30 @@
 
 这不是 VSIX 兼容层。作者编写 JavaScript，并可携带 WebAssembly 工具链。运行环境为经典 Web Worker，不提供 Node.js、原生动态库、DOM、系统进程、网络、工作区遍历或原生控制器。调用者通过下面的 SDK 传递文档快照、运行输入和编译产物。
 
-## 五分钟制作一个插件
+## 五分钟制作一个插件（Obsidian 式完整工作流）
 
-需要 Python 3.10+。复制 [hello-world](../examples/plugins/hello-world)，修改清单中的 ID 和命令 ID，再修改 main.js。使用仓库工具生成包：
+需要 Python 3.9+。既可以使用脚手架 CLI 一键生成完整独立插件仓库，也可以复制 [hello-world](../examples/plugins/hello-world)：
 
-```powershell
-python scripts/package-plugin.py examples/plugins/hello-world build/plugins/community.hello-1.0.0.origo-plugin
+```bash
+# 1) 生成标准插件项目（含 manifest.json、main.js、TypeScript 类型与 Release Action）
+python3 scripts/create-plugin.py dev.my-plugin --name "我的插件" --author "YourName" --out /tmp/my-plugin
 ```
 
-将生成的文件复制到设备，进入插件管理选择文件并安装。示例的“插入插件标记”出现在“更多 → 扩展命令”。不要使用编辑器打开二进制包。
+### 本地热重载（`.origo/plugins/`）
+
+1. 将开发中的插件文件夹放进当前工作区的 `.origo/plugins/<plugin-id>/`（至少包含 `manifest.json` 与 `main.js`，无需手动计算 `files` 哈希）。
+2. 在 App 内打开 **插件管理 → 扫描工作区 → 热重载**，修改 `main.js` 后一键重载立即生效。
+3. 按 `Ctrl+Shift+P` 或点右上角 **更多 → 命令面板** 即可搜索并执行插件命令。
+
+### 打包分发与社区收录
+
+```bash
+# 手动打包成可分发安装包
+python3 scripts/package-plugin.py /tmp/my-plugin dist/dev.my-plugin-1.0.0.origo-plugin
+```
+
+- **直连 GitHub 测试安装（BRAT 模式）**：把插件仓库推送到 GitHub 并打上 `v1.0.0` Tag，内置 Action 会自动上传 `.origo-plugin` 到 GitHub Release；在 App **插件管理 → 从 GitHub 仓库安装** 输入 `owner/repo` 即可拉取试用。
+- **提交社区市场收录**：向本仓库 `plugins/community-plugins.json` 提交一行极简 PR（`id`、`name`、`author`、`description`、`repo`、`category`），CI 会自动同步最新版本与 SHA-256 至 `plugins/catalog.json`。
 
 [SDK 类型定义](../sdk/plugin-v1.d.ts) 和 [JSON Schema](../sdk/manifest.schema.json) 可供开发工具使用。打包器生成完整的 files 列表和 SHA-256，不必手工维护。宿主始终再次校验完整清单和归档。
 
@@ -83,6 +98,7 @@ self.origoPlugin = {
 | api.assetUrl(path) | 获得当前包已声明文件的本地资源地址 |
 | api.importScript(path) | 同步加载包内经典 .js 脚本 |
 | api.readBytes(path) / readText(path) | 读取包内已声明资源 |
+| api.getSettings() | 读取用户在插件设置页配置的值（按 `manifest.settings` 默认值兜底，持久化于 `data.json`） |
 | api.getActiveDocument() | 返回独立快照，含 uri、version、text、languageId |
 | api.replaceDocument(snapshot, text) | 创建整篇替换的编辑结果，不直接修改宿主 |
 | api.emitArtifact(name, bytes, mime) | 发送 Uint8Array / ArrayBuffer 为待导出产物 |

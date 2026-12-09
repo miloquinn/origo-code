@@ -45,6 +45,7 @@ struct NativeWorkspaceActionsMenu {
 
   build() {
     Menu() {
+      MenuItem({ content: '命令面板' }).onClick(() => this.params.callbacks.onToggleCommandPalette())
       MenuItem({ content: '文件操作', builder: this.fileMenu })
       if (!this.params.compact) {
         MenuItem({ content: this.params.showFileBrowser ? '收起文件列表' : '显示文件列表' })
