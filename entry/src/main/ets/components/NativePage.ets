@@ -4,11 +4,20 @@ import {
   HdsNavigationMenuItemOptions, HdsNavigationTitle, TitleSize, ScrollEffectType, hdsMaterial
 } from '@kit.UIDesignKit';
 import { Theme, ThemeService } from '../services/ThemeService';
-import { NativeUIService } from '../services/NativeUIService';
+import { NativeUIService, NativeFullViewport } from '../services/NativeUIService';
 import { SystemBarService } from '../services/SystemBarService';
 
 // HDS MINI's single-title area, excluding the window's measured status-bar inset.
 export const NATIVE_MINI_TITLE_HEIGHT: number = 56;
+
+export function nativeTitleTopInset(uiContext: UIContext, topRectHeightPx: number): number {
+  return NativeUIService.hasDesignKit() ?
+    NATIVE_MINI_TITLE_HEIGHT + uiContext.px2vp(topRectHeightPx) : 0;
+}
+
+export function nativeBottomInset(uiContext: UIContext, bottomRectHeightPx: number): number {
+  return uiContext.px2vp(bottomRectHeightPx);
+}
 
 @Component
 export struct NativePage {
@@ -166,5 +175,66 @@ export struct NativePage {
         .padding({ top: this.getUIContext().px2vp(this.topRectHeight) })
       }
     }
+  }
+}
+
+@Component
+export struct NativeScrollPage {
+  @Prop title: ResourceStr = '元代码';
+  @Prop subtitle: ResourceStr = '';
+  @Prop showBack: boolean = true;
+  @Prop pageBackground: ResourceColor | undefined = undefined;
+  @Prop theme: Theme = ThemeService.getInstance().getCurrentTheme();
+  @Prop menus: HdsNavigationMenuItemOptions[] = [];
+  @Prop maxContentWidth: number = 760;
+  @Prop horizontalPadding: number = 16;
+  @Prop topSpacing: number = 16;
+  @Prop bottomSpacing: number = 24;
+  // Pass scroller as a plain field so @Prop never deep-copies the controller identity.
+  scroller: Scroller = new Scroller();
+  @BuilderParam content: () => void = this.emptyScrollContent;
+  @BuilderParam legacyActions: () => void = this.emptyScrollContent;
+  @StorageProp('topRectHeight') topRectHeight: number = 0;
+  @StorageProp('bottomRectHeight') bottomRectHeight: number = 0;
+
+  @Builder
+  emptyScrollContent() {}
+
+  @Builder
+  scrollBody() {
+    Scroll(this.scroller) {
+      Column() {
+        this.content()
+      }
+      .width('100%')
+      .constraintSize({ maxWidth: this.maxContentWidth })
+      .alignItems(HorizontalAlign.Start)
+      .padding({
+        left: this.horizontalPadding,
+        right: this.horizontalPadding,
+        top: this.topSpacing + nativeTitleTopInset(this.getUIContext(), this.topRectHeight),
+        bottom: this.bottomSpacing + nativeBottomInset(this.getUIContext(), this.bottomRectHeight)
+      })
+    }
+    .width('100%')
+    .align(Alignment.Top)
+    .attributeModifier(new NativeFullViewport())
+    .scrollBar(BarState.Auto)
+    .edgeEffect(EdgeEffect.Spring)
+    .backgroundColor(this.pageBackground ?? this.theme.colors.background)
+  }
+
+  build() {
+    NativePage({
+      title: this.title,
+      subtitle: this.subtitle,
+      showBack: this.showBack,
+      pageBackground: this.pageBackground,
+      theme: this.theme,
+      menus: this.menus,
+      scrollControllers: () => [this.scroller],
+      legacyActions: () => { this.legacyActions(); },
+      content: () => { this.scrollBody(); }
+    })
   }
 }

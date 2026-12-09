@@ -2,7 +2,7 @@
  * 学习模式页
  * 提供带注释的样本文件，引导学习
  */
-import { NativePage } from '../components/NativePage';
+import { NativeScrollPage } from '../components/NativePage';
 import { router } from '@kit.ArkUI';
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
@@ -50,10 +50,12 @@ struct Learning {
   private themeService: ThemeService = ThemeService.getInstance();
   private fileManager: FileManagerService = FileManagerService.getInstance();
   private context: common.UIAbilityContext | null = null;
+  private removeThemeListener?: () => void;
 
   async aboutToAppear() {
     this.context = this.getUIContext().getHostContext() as common.UIAbilityContext;
-    this.themeService.onThemeChange((theme: Theme) => {
+    this.removeThemeListener?.();
+    this.removeThemeListener = this.themeService.onThemeChange((theme: Theme) => {
       this.currentTheme = theme;
     });
 
@@ -61,6 +63,11 @@ struct Learning {
       await this.fileManager.init(this.context);
       this.prepareSamples();
     }
+  }
+
+  aboutToDisappear() {
+    this.removeThemeListener?.();
+    this.removeThemeListener = undefined;
   }
 
   private prepareSamples() {
@@ -251,70 +258,67 @@ struct Learning {
 
   build() {
     Stack() {
-      NativePage({ title: $r('app.string.learning_title'), theme: this.currentTheme, content: () => { this.pageContent(); } })
+      NativeScrollPage({ title: $r('app.string.learning_title'), theme: this.currentTheme, content: () => { this.pageContent(); } })
     }.width('100%').height('100%')
   }
 
   @Builder
   pageContent() {
-    Scroll() {
-        Column({ space: 12 }) {
-          Text($r('app.string.learning_intro'))
-            .fontSize(13)
-            .fontColor(this.currentTheme.colors.textSecondary)
-            .width('100%')
-            .padding({ left: 4, bottom: 6 })
+    Column({ space: 12 }) {
+      Text($r('app.string.learning_intro'))
+        .fontSize(13)
+        .fontColor(this.currentTheme.colors.textSecondary)
+        .width('100%')
+        .padding({ left: 4, bottom: 6 })
 
-          ForEach(this.samples, (sample: SampleFile) => {
-            Column({ space: 10 }) {
-              Row({ space: 12 }) {
-                Column({ space: 4 }) {
-                  Text(sample.name)
-                    .fontSize(15)
-                    .fontColor(this.currentTheme.colors.text)
-                  Text(sample.description)
-                    .fontSize(12)
-                    .fontColor(this.currentTheme.colors.textSecondary)
-                    .opacity(0.7)
-                }
-                .layoutWeight(1)
-
-                Button($r('app.string.learning_open'))
-                  .height(32)
-                  .fontSize(12)
-                  .backgroundColor(this.currentTheme.colors.primary)
-                  .fontColor(Color.White)
-                  .borderRadius(10)
-                  .padding({ left: 10, right: 10 })
-                  .onClick(() => this.openSample(sample))
-              }
-
-              Row({ space: 6 }) {
-                ForEach(sample.points, (point: string) => {
-                  this.buildTag(point)
-                }, (point: string) => point)
-              }
-
-              Column({ space: 4 }) {
-                Text('重点提示')
-                  .fontSize(12)
-                  .fontColor(this.currentTheme.colors.text)
-                  .fontWeight(FontWeight.Medium)
-                ForEach(sample.highlights, (line: string) => {
-                  this.buildBullet(line)
-                }, (line: string) => line)
-              }
+      ForEach(this.samples, (sample: SampleFile) => {
+        Column({ space: 10 }) {
+          Row({ space: 12 }) {
+            Column({ space: 4 }) {
+              Text(sample.name)
+                .fontSize(15)
+                .fontColor(this.currentTheme.colors.text)
+              Text(sample.description)
+                .fontSize(12)
+                .fontColor(this.currentTheme.colors.textSecondary)
+                .opacity(0.7)
             }
-            .width('100%')
-            .padding(12)
-            .backgroundColor(this.currentTheme.colors.surface)
-            .borderRadius(12)
-            .border({ width: 1, color: this.currentTheme.colors.border })
-          }, (sample: SampleFile) => sample.path)
+            .layoutWeight(1)
+
+            Button($r('app.string.learning_open'))
+              .height(32)
+              .fontSize(12)
+              .backgroundColor(this.currentTheme.colors.primary)
+              .fontColor(Color.White)
+              .borderRadius(10)
+              .padding({ left: 10, right: 10 })
+              .onClick(() => this.openSample(sample))
+          }
+
+          Row({ space: 6 }) {
+            ForEach(sample.points, (point: string) => {
+              this.buildTag(point)
+            }, (point: string) => point)
+          }
+
+          Column({ space: 4 }) {
+            Text('重点提示')
+              .fontSize(12)
+              .fontColor(this.currentTheme.colors.text)
+              .fontWeight(FontWeight.Medium)
+            ForEach(sample.highlights, (line: string) => {
+              this.buildBullet(line)
+            }, (line: string) => line)
+          }
         }
         .width('100%')
-        .padding(16)
-      }.width('100%').height('100%').scrollBar(BarState.Auto)
+        .padding(12)
+        .backgroundColor(this.currentTheme.colors.surface)
+        .borderRadius(12)
+        .border({ width: 1, color: this.currentTheme.colors.border })
+      }, (sample: SampleFile) => sample.path)
+    }
+    .width('100%')
   }
 
 }

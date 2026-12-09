@@ -2,7 +2,7 @@
  * 模板库页 - 液态玻璃设计
  * 浏览与插入代码模板（离线）
  */
-import { NativePage } from '../components/NativePage';
+import { NativeScrollPage } from '../components/NativePage';
 import { router } from '@kit.ArkUI';
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
@@ -98,7 +98,7 @@ struct Templates {
       WithTheme({ colorMode: this.currentTheme.id === 'light' || this.currentTheme.id === 'harmony-light' ?
         ThemeColorMode.LIGHT : ThemeColorMode.DARK }) {
         Stack() {
-          NativePage({ title: $r('app.string.templates_title'), theme: this.currentTheme,
+          NativeScrollPage({ title: $r('app.string.templates_title'), theme: this.currentTheme,
             content: () => { this.templatesContent(); } })
         }.width('100%').height('100%')
           .bindSheet($$this.previewVisible, this.previewContent, {
@@ -117,20 +117,19 @@ struct Templates {
         .selected(this.categories.indexOf(this.activeCategory))
         .value(this.activeCategory === 'ALL' ? '全部分类' : this.activeCategory)
         .onSelect((index: number) => this.selectCategory(this.categories[index]))
-      List({ space: 8 }) {
+      Column({ space: 8 }) {
         ForEach(this.getFilteredTemplates(), (template: CodeTemplate) => {
-          ListItem() {
-            Row({ space: 12 }) {
-              Column({ space: 6 }) {
-                Text(template.name).fontSize(16).fontColor(this.currentTheme.colors.text)
-                Text(template.description).fontSize(13).fontColor(this.currentTheme.colors.textSecondary)
-              }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-              Text(template.language.toUpperCase()).fontSize(11).fontColor(this.currentTheme.colors.primary)
-            }.width('100%').padding(16).borderRadius(16).backgroundColor(this.currentTheme.colors.surface)
-          }.onClick(() => { this.selectedTemplateId = template.id; this.previewVisible = true; })
+          Row({ space: 12 }) {
+            Column({ space: 6 }) {
+              Text(template.name).fontSize(16).fontColor(this.currentTheme.colors.text)
+              Text(template.description).fontSize(13).fontColor(this.currentTheme.colors.textSecondary)
+            }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+            Text(template.language.toUpperCase()).fontSize(11).fontColor(this.currentTheme.colors.primary)
+          }.width('100%').padding(16).borderRadius(16).backgroundColor(this.currentTheme.colors.surface)
+            .onClick(() => { this.selectedTemplateId = template.id; this.previewVisible = true; })
         }, (template: CodeTemplate) => template.id)
-      }.layoutWeight(1).width('100%').scrollBar(BarState.Auto)
-    }.padding(16).width('100%').height('100%').alignItems(HorizontalAlign.Start)
+      }.width('100%')
+    }.width('100%').alignItems(HorizontalAlign.Start)
   }
 
   @Builder

@@ -8,7 +8,7 @@ import { bundleManager, common, Want } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { ThemeService, Theme } from '../services/ThemeService';
 import { NativeUIService, NativeFullViewport } from '../services/NativeUIService';
-import { NATIVE_MINI_TITLE_HEIGHT } from './NativePage';
+import { NATIVE_MINI_TITLE_HEIGHT, nativeTitleTopInset, nativeBottomInset } from './NativePage';
 import { GITHUB_REPO_URL, GITHUB_REPO_LABEL, GITHUB_ISSUES_URL, openExternalUrl } from '../common/AppLinks';
 import pasteboard from '@ohos.pasteboard';
 
@@ -203,9 +203,8 @@ export struct SettingsContent {
     .attributeModifier(new NativeFullViewport())
     .padding({ left: 16, right: 16 }).scrollBar(BarState.Auto)
     // The expanded viewport begins at the window's top; keep the first item below the title at rest.
-    .contentStartOffset(16 + (NativeUIService.hasDesignKit() ?
-      NATIVE_MINI_TITLE_HEIGHT + this.getUIContext().px2vp(this.topRectHeight) : 0))
-    .contentEndOffset(16 + this.bottomInset + this.getUIContext().px2vp(this.bottomRectHeight))
+    .contentStartOffset(16 + nativeTitleTopInset(this.getUIContext(), this.topRectHeight))
+    .contentEndOffset(16 + this.bottomInset + nativeBottomInset(this.getUIContext(), this.bottomRectHeight))
     .backgroundColor(this.currentTheme.colors.background)
     .onAppear(() => {
       // Navigation binds the scroller before the leading inset is laid out.

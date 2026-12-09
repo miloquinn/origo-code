@@ -2,7 +2,7 @@ import { HdsTabs, HdsTabsController, HdsNavigationMenuItemOptions, hdsMaterial }
 import { ComponentContent } from '@kit.ArkUI';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { EditorState, EditorCallbacks } from './ResponsiveLayout';
-import { NativePage, NATIVE_MINI_TITLE_HEIGHT } from '../NativePage';
+import { NativePage, NATIVE_MINI_TITLE_HEIGHT, nativeTitleTopInset, nativeBottomInset } from '../NativePage';
 import { SettingsContent } from '../SettingsContent';
 import { NativeUIService, NativePanelMaterial, NativeFullViewport, NativeTitleInset } from '../../services/NativeUIService';
 import { WideWorkspaceRail } from '../WideWorkspaceRail';
@@ -39,6 +39,7 @@ export struct NativeWorkspace {
   @State showRunHistory: boolean = false;
   @State workspaceHeight: number = 600;
   @StorageProp('topRectHeight') topRectHeight: number = 0;
+  @StorageProp('bottomRectHeight') bottomRectHeight: number = 0;
   private consoleWasVisible: boolean = false;
   private consoleLogCount: number = 0;
   private editorScroller: Scroller = new Scroller();
@@ -89,8 +90,7 @@ export struct NativeWorkspace {
   }
 
   private titleContentInset(): number {
-    return NativeUIService.hasDesignKit() ?
-      NATIVE_MINI_TITLE_HEIGHT + this.getUIContext().px2vp(this.topRectHeight) : 0;
+    return nativeTitleTopInset(this.getUIContext(), this.topRectHeight);
   }
 
   private pageTitle(): ResourceStr {
@@ -151,8 +151,8 @@ export struct NativeWorkspace {
   private pageScrollers(): Scroller[] {
     if (!this.compact) { return [this.editorScroller]; }
     switch (this.activeSection) {
-      case 1: return this.filteredFiles().length > 0 ? [this.filesScroller] : [];
-      case 2: return this.state.consoleLogs.length > 0 ? [this.consoleScroller] : [];
+      case 1: return [this.filesScroller];
+      case 2: return [this.consoleScroller];
       case 3: return [this.settingsScroller];
       default: return [this.editorScroller];
     }
@@ -385,7 +385,7 @@ export struct NativeWorkspace {
 
   @Builder
   files() {
-    Column({ space: 12 }) {
+    Column({ space: this.compact ? 0 : 12 }) {
       if (!this.compact) {
         Row({ space: 6 }) {
           Text('工作区').fontSize(20).fontWeight(FontWeight.Medium).fontColor(this.state.currentTheme.colors.text)
@@ -395,22 +395,28 @@ export struct NativeWorkspace {
           Button('新建').height(34).fontSize(12).onClick(() => this.callbacks.onNewFile())
         }.width('100%')
       }
-      Text(this.state.workspacePath || '应用内文件').fontSize(12)
-        .fontColor(this.state.currentTheme.colors.textSecondary).maxLines(2).width('100%')
-      Search({ value: this.fileQuery, placeholder: '搜索文件名' }).height(40)
-        .fontColor(this.state.currentTheme.colors.text).placeholderColor(this.state.currentTheme.colors.textSecondary)
-        .backgroundColor(this.state.currentTheme.colors.surface)
-        .onChange((value: string) => { this.fileQuery = value; })
-      if (this.treeRows().length === 0) {
-        Column({ space: 12 }) {
-          Text(this.fileQuery ? '没有匹配的文件' : '从一个文件开始').fontSize(18)
-            .fontColor(this.state.currentTheme.colors.text)
-          Text(this.fileQuery ? '试试其他名称' : '创建文件，或打开设备中的工作区')
-            .fontSize(13).fontColor(this.state.currentTheme.colors.textSecondary)
-          Button('新建文件').onClick(() => this.callbacks.onNewFile())
-        }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center)
-      } else {
-        List({ space: 4, scroller: this.filesScroller }) {
+      List({ space: 6, scroller: this.filesScroller }) {
+        ListItem() {
+          Column({ space: 10 }) {
+            Text(this.state.workspacePath || '应用内文件').fontSize(12)
+              .fontColor(this.state.currentTheme.colors.textSecondary).maxLines(2).width('100%')
+            Search({ value: this.fileQuery, placeholder: '搜索文件名' }).height(40)
+              .fontColor(this.state.currentTheme.colors.text).placeholderColor(this.state.currentTheme.colors.textSecondary)
+              .backgroundColor(this.state.currentTheme.colors.surface)
+              .onChange((value: string) => { this.fileQuery = value; })
+          }.width('100%').padding({ bottom: 6 })
+        }
+        if (this.treeRows().length === 0) {
+          ListItem() {
+            Column({ space: 12 }) {
+              Text(this.fileQuery ? '没有匹配的文件' : '从一个文件开始').fontSize(18)
+                .fontColor(this.state.currentTheme.colors.text)
+              Text(this.fileQuery ? '试试其他名称' : '创建文件，或打开设备中的工作区')
+                .fontSize(13).fontColor(this.state.currentTheme.colors.textSecondary)
+              Button('新建文件').onClick(() => this.callbacks.onNewFile())
+            }.width('100%').padding({ top: 64, bottom: 48 }).justifyContent(FlexAlign.Center)
+          }
+        } else {
           ForEach(this.treeRows(), (row: WorkspaceTreeRow) => {
             ListItem() {
               Row({ space: 10 }) {
@@ -436,17 +442,28 @@ export struct NativeWorkspace {
             })
             .bindContextMenu(() => { this.fileMenu(row.file); }, ResponseType.LongPress)
           }, (row: WorkspaceTreeRow) => `${row.file.path}:${row.depth}:${row.expanded}:${row.file.name}`)
-        }.layoutWeight(1).width('100%').scrollBar(BarState.Auto)
-          .contentEndOffset(this.floatingContentInset())
+        }
       }
+      .layoutWeight(this.compact ? 0 : 1)
+      .width('100%')
+      .attributeModifier(this.compact ? new NativeFullViewport() : undefined)
+      .scrollBar(BarState.Auto)
+      .contentStartOffset(this.compact ? 12 + this.titleContentInset() : 0)
+      .contentEndOffset(this.compact ? 16 + this.floatingContentInset() + nativeBottomInset(this.getUIContext(), this.bottomRectHeight) : 0)
+      .onAppear(() => {
+        if (this.compact) {
+          setTimeout(() => { this.filesScroller.scrollEdge(Edge.Top); }, 50);
+        }
+      })
     }
-    .padding(16).width('100%').height('100%').alignItems(HorizontalAlign.Start)
+    .padding(this.compact ? { left: 16, right: 16 } : 16)
+    .width('100%').height('100%').alignItems(HorizontalAlign.Start)
     .backgroundColor(this.compact ? this.state.currentTheme.colors.background : Color.Transparent)
   }
 
   @Builder
   console() {
-    Column({ space: 12 }) {
+    Column({ space: this.compact ? 0 : 12 }) {
       if (!this.compact) {
         Row({ space: 8 }) {
           Text('控制台').fontSize(20).fontWeight(FontWeight.Medium).fontColor(this.state.currentTheme.colors.text)
@@ -459,33 +476,40 @@ export struct NativeWorkspace {
           Button('收起').fontSize(12).height(36).onClick(() => this.callbacks.onCloseConsole())
         }.width('100%')
       }
-      if (this.showRunHistory) {
-        Scroll() {
-          Column({ space: 8 }) {
-            ForEach(this.state.runHistory, (run: string, index: number) => {
-              Text(run).fontSize(12).fontColor(this.state.currentTheme.colors.textSecondary).width('100%')
-            }, (run: string, index: number) => `${index}:${run}`)
-          }.width('100%')
-        }.width('100%').constraintSize({ maxHeight: 120 })
-      }
-      if (this.state.isExecutingCode) {
-        Row({ space: 8 }) {
-          LoadingProgress().width(20).height(20)
-          Text('正在运行…').fontSize(13).fontColor(this.state.currentTheme.colors.textSecondary)
-          Blank()
-          Button('停止').id('console-stop').fontSize(12).height(32).onClick(() => this.callbacks.onStopCode())
-        }.width('100%')
-      } else if (this.state.lastRunLanguage) {
-        Text(`${this.state.lastRunLanguage} · ${this.state.lastRunMode} · ${this.state.lastRunDurationMs} ms · 退出码 ${this.state.lastRunExitCode}`)
-          .fontSize(12).fontColor(this.state.currentTheme.colors.textSecondary).width('100%')
-      }
-      if (this.state.consoleLogs.length === 0) {
-        Column({ space: 12 }) {
-          Text('运行结果会显示在这里').fontSize(15).fontColor(this.state.currentTheme.colors.textSecondary)
-          Button('运行当前文件').enabled(!this.state.isExecutingCode).onClick(() => this.callbacks.onRunCode())
-        }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center)
-      } else {
-        List({ space: 6, scroller: this.consoleScroller }) {
+      List({ space: 8, scroller: this.consoleScroller }) {
+        if (this.showRunHistory) {
+          ListItem() {
+            Column({ space: 6 }) {
+              ForEach(this.state.runHistory, (run: string, index: number) => {
+                Text(run).fontSize(12).fontColor(this.state.currentTheme.colors.textSecondary).width('100%')
+              }, (run: string, index: number) => `${index}:${run}`)
+            }.width('100%').padding(12).borderRadius(12).backgroundColor(this.state.currentTheme.colors.surface)
+          }
+        }
+        if (this.state.isExecutingCode) {
+          ListItem() {
+            Row({ space: 8 }) {
+              LoadingProgress().width(20).height(20)
+              Text('正在运行…').fontSize(13).fontColor(this.state.currentTheme.colors.textSecondary)
+              Blank()
+              Button('停止').id('console-stop').fontSize(12).height(32).onClick(() => this.callbacks.onStopCode())
+            }.width('100%').padding({ bottom: 4 })
+          }
+        } else if (this.state.lastRunLanguage) {
+          ListItem() {
+            Text(`${this.state.lastRunLanguage} · ${this.state.lastRunMode} · ${this.state.lastRunDurationMs} ms · 退出码 ${this.state.lastRunExitCode}`)
+              .fontSize(12).fontColor(this.state.currentTheme.colors.textSecondary).width('100%')
+              .padding({ bottom: 4 })
+          }
+        }
+        if (this.state.consoleLogs.length === 0) {
+          ListItem() {
+            Column({ space: 12 }) {
+              Text('运行结果会显示在这里').fontSize(15).fontColor(this.state.currentTheme.colors.textSecondary)
+              Button('运行当前文件').enabled(!this.state.isExecutingCode).onClick(() => this.callbacks.onRunCode())
+            }.width('100%').padding({ top: 72, bottom: 48 }).justifyContent(FlexAlign.Center)
+          }
+        } else {
           ForEach(this.state.consoleLogs, (log: string, index: number) => {
             ListItem() {
               Text(log).fontFamily('monospace').fontSize(13).width('100%')
@@ -493,12 +517,25 @@ export struct NativeWorkspace {
                 .textSelectable(TextSelectableMode.SELECTABLE_FOCUSABLE)
             }
           }, (log: string, index: number) => `${index}:${log}`)
-        }.layoutWeight(1).width('100%').scrollBar(BarState.Auto)
-          .contentEndOffset(this.floatingContentInset())
-          .onAppear(() => { this.consoleScroller.scrollEdge(Edge.Bottom); })
+        }
       }
-    }.width('100%').height('100%').padding(16)
-      .backgroundColor(this.compact ? this.state.currentTheme.colors.background : Color.Transparent)
+      .layoutWeight(this.compact ? 0 : 1)
+      .width('100%')
+      .attributeModifier(this.compact ? new NativeFullViewport() : undefined)
+      .scrollBar(BarState.Auto)
+      .contentStartOffset(this.compact ? 12 + this.titleContentInset() : 0)
+      .contentEndOffset(this.compact ? 16 + this.floatingContentInset() + nativeBottomInset(this.getUIContext(), this.bottomRectHeight) : 0)
+      .onAppear(() => {
+        if (this.state.consoleLogs.length > 0) {
+          this.consoleScroller.scrollEdge(Edge.Bottom);
+        } else if (this.compact) {
+          setTimeout(() => { this.consoleScroller.scrollEdge(Edge.Top); }, 50);
+        }
+      })
+    }
+    .padding(this.compact ? { left: 16, right: 16 } : 16)
+    .width('100%').height('100%')
+    .backgroundColor(this.compact ? this.state.currentTheme.colors.background : Color.Transparent)
   }
 
   private wideSidebarWidth(): number {
@@ -558,7 +595,6 @@ export struct NativeWorkspace {
         .labelStyle({ selectedColor: this.state.currentTheme.colors.primary, unselectedColor: this.state.currentTheme.colors.textSecondary }))
     TabContent() {
       Column() { this.files() }.width('100%').height('100%')
-        .attributeModifier(new NativeTitleInset(this.titleContentInset()))
         .backgroundColor(this.state.currentTheme.colors.background)
     }
       .clip(false)
@@ -567,7 +603,6 @@ export struct NativeWorkspace {
         .labelStyle({ selectedColor: this.state.currentTheme.colors.primary, unselectedColor: this.state.currentTheme.colors.textSecondary }))
     TabContent() {
       Column() { this.console() }.width('100%').height('100%')
-        .attributeModifier(new NativeTitleInset(this.titleContentInset()))
         .backgroundColor(this.state.currentTheme.colors.background)
     }
       .clip(false)

@@ -2,7 +2,7 @@
  * 更新日志页 - 液态玻璃设计
  * 展示离线版本更新内容
  */
-import { NativePage } from '../components/NativePage';
+import { NativeScrollPage } from '../components/NativePage';
 import { router } from '@kit.ArkUI';
 import { ThemeService, Theme } from '../services/ThemeService';
 
@@ -99,28 +99,26 @@ struct Changelog {
 
   build() {
     Stack() {
-      NativePage({ title: $r('app.string.changelog_title'), theme: this.currentTheme, content: () => { this.notesContent(); } })
+      NativeScrollPage({ title: $r('app.string.changelog_title'), theme: this.currentTheme, content: () => { this.notesContent(); } })
     }.width('100%').height('100%')
   }
 
   @Builder
   notesContent() {
-    List({ space: 16 }) {
+    Column({ space: 16 }) {
       ForEach(this.releases, (release: ReleaseNote) => {
-        ListItem() {
-          Column({ space: 12 }) {
-            Text(`v${release.version}`).fontSize(20).fontWeight(FontWeight.Medium).fontColor(this.currentTheme.colors.text)
-            Text(release.date).fontSize(12).fontColor(this.currentTheme.colors.textSecondary)
-            if (release.highlight) {
-              Text(release.highlight).fontSize(14).fontColor(this.currentTheme.colors.primary)
-            }
-            ForEach(release.items, (item: string) => {
-              Text(item).fontSize(14).lineHeight(22).fontColor(this.currentTheme.colors.text)
-            }, (item: string) => item)
-          }.width('100%').padding(20).borderRadius(16).alignItems(HorizontalAlign.Start)
-            .backgroundColor(this.currentTheme.colors.surface)
-        }
+        Column({ space: 12 }) {
+          Text(`v${release.version}`).fontSize(20).fontWeight(FontWeight.Medium).fontColor(this.currentTheme.colors.text)
+          Text(release.date).fontSize(12).fontColor(this.currentTheme.colors.textSecondary)
+          if (release.highlight) {
+            Text(release.highlight).fontSize(14).fontColor(this.currentTheme.colors.primary)
+          }
+          ForEach(release.items, (item: string) => {
+            Text(item).fontSize(14).lineHeight(22).fontColor(this.currentTheme.colors.text)
+          }, (item: string) => item)
+        }.width('100%').padding(20).borderRadius(16).alignItems(HorizontalAlign.Start)
+          .backgroundColor(this.currentTheme.colors.surface)
       }, (release: ReleaseNote) => release.version)
-    }.width('100%').height('100%').padding(16).scrollBar(BarState.Auto)
+    }.width('100%')
   }
 }

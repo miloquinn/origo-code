@@ -2,7 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { picker } from '@kit.CoreFileKit';
 import pasteboard from '@ohos.pasteboard';
 import { Theme, ThemeService } from '../services/ThemeService';
-import { NativePage } from '../components/NativePage';
+import { NativeScrollPage } from '../components/NativePage';
 import { PluginStore, PluginCandidate } from '../services/PluginStore';
 import { PluginMarketplaceService } from '../services/PluginMarketplaceService';
 import { InstalledPlugin, PluginManifest } from '../core/plugins/PluginProtocol';
@@ -234,152 +234,156 @@ struct Plugins {
 
   @Builder
   content() {
-    Scroll(this.scroller) {
-      Column({ space: 16 }) {
-        Text('从在线插件市场一键获取，或选择本地 .origo-plugin 文件导入，为编辑器扩展语言、命令与本地编译能力。')
-          .fontSize(14).fontColor(this.theme.colors.textSecondary).width('100%')
+    Column({ space: 16 }) {
+      Text('从在线插件市场一键获取，或选择本地 .origo-plugin 文件导入，为编辑器扩展语言、命令与本地编译能力。')
+        .fontSize(14).fontColor(this.theme.colors.textSecondary).width('100%')
 
-        if (this.message) {
-          Text(this.message).id('plugins-message').fontSize(14).fontColor(this.theme.colors.primary).width('100%')
-        }
+      if (this.message) {
+        Text(this.message).id('plugins-message').fontSize(14).fontColor(this.theme.colors.primary).width('100%')
+      }
 
-        if (this.candidate) {
-          Column({ space: 10 }) {
-            Text('安装前确认').fontSize(14).fontColor(this.theme.colors.primary)
-            this.manifestDetails(this.candidate.manifest)
-            Text('请确认文件来源可信。插件在独立环境中运行，只能通过声明的接口使用当前文档；发布者名称由插件作者填写。')
-              .fontSize(13).fontColor(this.theme.colors.textSecondary)
-            Row({ space: 12 }) {
-              Button('取消').onClick(() => {
-                if (this.candidate) { this.store.discard(this.candidate); this.candidate = undefined; }
-              })
-              Button(this.plugins.some((plugin: InstalledPlugin) =>
-                plugin.manifest.id === this.candidate?.manifest.id) ? '替换并安装' : '安装插件')
-                .id('plugins-install').onClick(() => this.install())
-            }
-          }.width('100%').alignItems(HorizontalAlign.Start).padding(16)
-            .backgroundColor(this.theme.colors.surface).borderRadius(12)
-        }
-
-        // 在线插件市场
-        Row({ space: 8 }) {
-          Text('在线插件市场').fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text)
-          if (this.catalogFromCache && this.catalogEntries.length > 0) {
-            Text('已缓存').fontSize(12).fontColor(this.theme.colors.textSecondary)
-          }
-          Blank()
-          Button(this.catalogLoading ? '刷新中…' : '刷新')
-            .id('marketplace-refresh')
-            .height(32)
-            .fontSize(12)
-            .enabled(!this.catalogLoading)
-            .onClick(() => this.loadCatalog(true))
-        }.width('100%')
-
-        Search({ value: this.marketQuery, placeholder: '搜索插件名称、能力或语言' })
-          .height(40)
-          .fontColor(this.theme.colors.text)
-          .placeholderColor(this.theme.colors.textSecondary)
-          .backgroundColor(this.theme.colors.surface)
-          .onChange((value: string) => { this.marketQuery = value; })
-
-        if (this.catalogLoading && this.catalogEntries.length === 0) {
-          Row({ space: 10 }) {
-            LoadingProgress().width(20).height(20)
-            Text('正在获取开源插件目录…').fontSize(13).fontColor(this.theme.colors.textSecondary)
-          }.width('100%').padding(12)
-        } else if (this.catalogError && this.catalogEntries.length === 0) {
-          Column({ space: 8 }) {
-            Text('在线目录加载失败：' + this.catalogError)
-              .fontSize(13).fontColor(this.theme.colors.textSecondary).width('100%')
-            Text('仍可通过下方“从本地导入”安装 .origo-plugin 插件包。')
-              .fontSize(12).fontColor(this.theme.colors.textSecondary).width('100%')
-          }.width('100%').padding(14).backgroundColor(this.theme.colors.surface).borderRadius(12)
-        } else if (this.filteredCatalog().length === 0) {
-          Text('没有匹配的在线插件').fontSize(13).fontColor(this.theme.colors.textSecondary).width('100%')
-        } else {
-          ForEach(this.filteredCatalog(), (entry: CatalogPluginEntry) => {
-            Column({ space: 8 }) {
-              Row({ space: 8 }) {
-                Column({ space: 2 }) {
-                  Text(entry.name).fontSize(17).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text)
-                  Text(`${entry.publisher} · v${entry.version}`).fontSize(12).fontColor(this.theme.colors.textSecondary)
-                }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-                Button(this.marketActionLabel(entry))
-                  .id('market-install-' + entry.id)
-                  .height(34)
-                  .fontSize(13)
-                  .enabled(!this.busy && !this.downloadingId)
-                  .onClick(() => this.downloadAndPrepare(entry))
-              }.width('100%')
-
-              Text(entry.description).fontSize(13).fontColor(this.theme.colors.text).width('100%')
-              Text(`${this.marketStatusText(entry)} · ${this.catalogCapabilities(entry)}`)
-                .fontSize(12).fontColor(this.theme.colors.textSecondary).width('100%')
-
-              if (this.downloadingId === entry.id) {
-                Progress({ value: this.downloadProgress, total: 100, type: ProgressType.Linear })
-                  .width('100%').height(4).color(this.theme.colors.primary)
-              }
-            }.width('100%').alignItems(HorizontalAlign.Start).padding(16)
-              .backgroundColor(this.theme.colors.surface).borderRadius(12)
-          }, (entry: CatalogPluginEntry) => entry.id + ':' + entry.version)
-        }
-
-        // 已安装
-        Text('已安装').fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text).width('100%')
-        if (!this.plugins.length) {
-          Text('还没有安装插件。从上方在线市场获取，或导入本地插件包；安装后命令出现在“更多 → 扩展命令”。')
-            .fontSize(14).fontColor(this.theme.colors.textSecondary).width('100%')
-        }
-        ForEach(this.plugins, (plugin: InstalledPlugin) => {
-          Column({ space: 10 }) {
-            this.manifestDetails(plugin.manifest)
-            Row({ space: 12 }) {
-              Text(plugin.enabled ? '已启用' : '已停用').fontSize(13).fontColor(this.theme.colors.textSecondary).layoutWeight(1)
-              Button(plugin.enabled ? '停用' : '启用').id('plugin-toggle-' + plugin.manifest.id).onClick(() => this.toggle(plugin))
-              Button('卸载').id('plugin-remove-' + plugin.manifest.id).onClick(() => this.remove(plugin))
-            }.width('100%')
-          }.width('100%').alignItems(HorizontalAlign.Start).padding(16)
-            .backgroundColor(this.theme.colors.surface).borderRadius(12)
-        }, (plugin: InstalledPlugin) => plugin.manifest.id + ':' + plugin.revision + ':' + plugin.enabled)
-
-        // 本地导入与工作区插件包
-        Text('本地导入').fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text).width('100%')
-        Button(this.busy && !this.downloadingId ? '正在校验…' : '从本地导入').id('plugins-import').width('100%')
-          .enabled(!this.busy).onClick(() => this.selectPackage())
-        if (this.workspacePackages.length) {
-          Column({ space: 8 }) {
-            Text('工作区中的插件包').fontSize(14).fontColor(this.theme.colors.textSecondary)
-            ForEach(this.workspacePackages, (file: FileItem) => {
-              Button(file.name).id('plugin-package-' + file.name).enabled(!this.busy)
-                .onClick(() => this.preparePackage(file.path))
-            }, (file: FileItem) => file.path)
-          }.width('100%').alignItems(HorizontalAlign.Start)
-        }
-
-        // 开源社区
-        Column({ space: 8 }) {
-          Text('开源插件与源码').fontSize(15).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text)
-          Text(`插件目录由 ${GITHUB_REPO_LABEL} 开源仓库托管，所有安装包下载后均经 SHA-256 与权限核验。`)
-            .fontSize(12).fontColor(this.theme.colors.textSecondary)
-          Row({ space: 10 }) {
-            Button('访问 GitHub 仓库').height(34).fontSize(12).onClick(() => this.openGitHub())
-            Button('复制仓库地址').height(34).fontSize(12)
-              .fontColor(this.theme.colors.text).backgroundColor(this.theme.colors.background)
-              .onClick(() => this.copyGitHubUrl())
+      if (this.candidate) {
+        Column({ space: 10 }) {
+          Text('安装前确认').fontSize(14).fontColor(this.theme.colors.primary)
+          this.manifestDetails(this.candidate.manifest)
+          Text('请确认文件来源可信。插件在独立环境中运行，只能通过声明的接口使用当前文档；发布者名称由插件作者填写。')
+            .fontSize(13).fontColor(this.theme.colors.textSecondary)
+          Row({ space: 12 }) {
+            Button('取消').onClick(() => {
+              if (this.candidate) { this.store.discard(this.candidate); this.candidate = undefined; }
+            })
+            Button(this.plugins.some((plugin: InstalledPlugin) =>
+              plugin.manifest.id === this.candidate?.manifest.id) ? '替换并安装' : '安装插件')
+              .id('plugins-install').onClick(() => this.install())
           }
         }.width('100%').alignItems(HorizontalAlign.Start).padding(16)
           .backgroundColor(this.theme.colors.surface).borderRadius(12)
-      }.width('100%').constraintSize({ maxWidth: 760 }).alignItems(HorizontalAlign.Start)
-        .padding({ left: 20, right: 20, top: 16, bottom: 40 })
-    }.width('100%').height('100%').scrollBar(BarState.Auto)
+      }
+
+      // 在线插件市场
+      Row({ space: 8 }) {
+        Text('在线插件市场').fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text)
+        if (this.catalogFromCache && this.catalogEntries.length > 0) {
+          Text('已缓存').fontSize(12).fontColor(this.theme.colors.textSecondary)
+        }
+        Blank()
+        Button(this.catalogLoading ? '刷新中…' : '刷新')
+          .id('marketplace-refresh')
+          .height(32)
+          .fontSize(12)
+          .enabled(!this.catalogLoading)
+          .onClick(() => this.loadCatalog(true))
+      }.width('100%')
+
+      Search({ value: this.marketQuery, placeholder: '搜索插件名称、能力或语言' })
+        .height(40)
+        .fontColor(this.theme.colors.text)
+        .placeholderColor(this.theme.colors.textSecondary)
+        .backgroundColor(this.theme.colors.surface)
+        .onChange((value: string) => { this.marketQuery = value; })
+
+      if (this.catalogLoading && this.catalogEntries.length === 0) {
+        Row({ space: 10 }) {
+          LoadingProgress().width(20).height(20)
+          Text('正在获取开源插件目录…').fontSize(13).fontColor(this.theme.colors.textSecondary)
+        }.width('100%').padding(12)
+      } else if (this.catalogError && this.catalogEntries.length === 0) {
+        Column({ space: 8 }) {
+          Text('在线目录加载失败：' + this.catalogError)
+            .fontSize(13).fontColor(this.theme.colors.textSecondary).width('100%')
+          Text('仍可通过下方“从本地导入”安装 .origo-plugin 插件包。')
+            .fontSize(12).fontColor(this.theme.colors.textSecondary).width('100%')
+        }.width('100%').padding(14).backgroundColor(this.theme.colors.surface).borderRadius(12)
+      } else if (this.filteredCatalog().length === 0) {
+        Text('没有匹配的在线插件').fontSize(13).fontColor(this.theme.colors.textSecondary).width('100%')
+      } else {
+        ForEach(this.filteredCatalog(), (entry: CatalogPluginEntry) => {
+          Column({ space: 8 }) {
+            Row({ space: 8 }) {
+              Column({ space: 2 }) {
+                Text(entry.name).fontSize(17).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text)
+                Text(`${entry.publisher} · v${entry.version}`).fontSize(12).fontColor(this.theme.colors.textSecondary)
+              }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+              Button(this.marketActionLabel(entry))
+                .id('market-install-' + entry.id)
+                .height(34)
+                .fontSize(13)
+                .enabled(!this.busy && !this.downloadingId)
+                .onClick(() => this.downloadAndPrepare(entry))
+            }.width('100%')
+
+            Text(entry.description).fontSize(13).fontColor(this.theme.colors.text).width('100%')
+            Text(`${this.marketStatusText(entry)} · ${this.catalogCapabilities(entry)}`)
+              .fontSize(12).fontColor(this.theme.colors.textSecondary).width('100%')
+
+            if (this.downloadingId === entry.id) {
+              Progress({ value: this.downloadProgress, total: 100, type: ProgressType.Linear })
+                .width('100%').height(4).color(this.theme.colors.primary)
+            }
+          }.width('100%').alignItems(HorizontalAlign.Start).padding(16)
+            .backgroundColor(this.theme.colors.surface).borderRadius(12)
+        }, (entry: CatalogPluginEntry) => entry.id + ':' + entry.version)
+      }
+
+      // 已安装
+      Text('已安装').fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text).width('100%')
+      if (!this.plugins.length) {
+        Text('还没有安装插件。从上方在线市场获取，或导入本地插件包；安装后命令出现在“更多 → 扩展命令”。')
+          .fontSize(14).fontColor(this.theme.colors.textSecondary).width('100%')
+      }
+      ForEach(this.plugins, (plugin: InstalledPlugin) => {
+        Column({ space: 10 }) {
+          this.manifestDetails(plugin.manifest)
+          Row({ space: 12 }) {
+            Text(plugin.enabled ? '已启用' : '已停用').fontSize(13).fontColor(this.theme.colors.textSecondary).layoutWeight(1)
+            Button(plugin.enabled ? '停用' : '启用').id('plugin-toggle-' + plugin.manifest.id).onClick(() => this.toggle(plugin))
+            Button('卸载').id('plugin-remove-' + plugin.manifest.id).onClick(() => this.remove(plugin))
+          }.width('100%')
+        }.width('100%').alignItems(HorizontalAlign.Start).padding(16)
+          .backgroundColor(this.theme.colors.surface).borderRadius(12)
+      }, (plugin: InstalledPlugin) => plugin.manifest.id + ':' + plugin.revision + ':' + plugin.enabled)
+
+      // 本地导入与工作区插件包
+      Text('本地导入').fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text).width('100%')
+      Button(this.busy && !this.downloadingId ? '正在校验…' : '从本地导入').id('plugins-import').width('100%')
+        .enabled(!this.busy).onClick(() => this.selectPackage())
+      if (this.workspacePackages.length) {
+        Column({ space: 8 }) {
+          Text('工作区中的插件包').fontSize(14).fontColor(this.theme.colors.textSecondary)
+          ForEach(this.workspacePackages, (file: FileItem) => {
+            Button(file.name).id('plugin-package-' + file.name).enabled(!this.busy)
+              .onClick(() => this.preparePackage(file.path))
+          }, (file: FileItem) => file.path)
+        }.width('100%').alignItems(HorizontalAlign.Start)
+      }
+
+      // 开源社区
+      Column({ space: 8 }) {
+        Text('开源插件与源码').fontSize(15).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text)
+        Text(`插件目录由 ${GITHUB_REPO_LABEL} 开源仓库托管，所有安装包下载后均经 SHA-256 与权限核验。`)
+          .fontSize(12).fontColor(this.theme.colors.textSecondary)
+        Row({ space: 10 }) {
+          Button('访问 GitHub 仓库').height(34).fontSize(12).onClick(() => this.openGitHub())
+          Button('复制仓库地址').height(34).fontSize(12)
+            .fontColor(this.theme.colors.text).backgroundColor(this.theme.colors.background)
+            .onClick(() => this.copyGitHubUrl())
+        }
+      }.width('100%').alignItems(HorizontalAlign.Start).padding(16)
+        .backgroundColor(this.theme.colors.surface).borderRadius(12)
+    }.width('100%').alignItems(HorizontalAlign.Start)
   }
 
   build() {
     Stack() {
-      NativePage({ title: '插件管理', theme: this.theme, scrollControllers: () => [this.scroller],
-        content: () => { this.content(); } })
+      NativeScrollPage({
+        title: '插件管理',
+        theme: this.theme,
+        scroller: this.scroller,
+        horizontalPadding: 20,
+        topSpacing: 16,
+        bottomSpacing: 40,
+        content: () => { this.content(); }
+      })
     }.width('100%').height('100%')
   }
 }

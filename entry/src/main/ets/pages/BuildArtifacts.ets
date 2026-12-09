@@ -1,6 +1,6 @@
 import { common } from '@kit.AbilityKit';
 import { fileIo, picker } from '@kit.CoreFileKit';
-import { NativePage } from '../components/NativePage';
+import { NativeScrollPage } from '../components/NativePage';
 import { Theme, ThemeService } from '../services/ThemeService';
 import { PluginArtifactsService, BuildArtifact } from '../services/PluginArtifactsService';
 
@@ -40,30 +40,28 @@ struct BuildArtifacts {
   }
   @Builder
   content() {
-    Scroll(this.scroller) {
-      Column({ space: 16 }) {
-        Text('保留最近一次成功生成的文件。导出到系统文件夹后，可继续使用或分享。')
+    Column({ space: 16 }) {
+      Text('保留最近一次成功生成的文件。导出到系统文件夹后，可继续使用或分享。')
+        .fontSize(14).fontColor(this.theme.colors.textSecondary).width('100%')
+      if (this.message) { Text(this.message).fontSize(14).fontColor(this.theme.colors.text) }
+      if (!this.artifacts.length) {
+        Text('尚无编译产物。安装编译插件后，在编辑器选择“更多 → 构建 / 打包”。')
           .fontSize(14).fontColor(this.theme.colors.textSecondary).width('100%')
-        if (this.message) { Text(this.message).fontSize(14).fontColor(this.theme.colors.text) }
-        if (!this.artifacts.length) {
-          Text('尚无编译产物。安装编译插件后，在编辑器选择“更多 → 构建 / 打包”。')
-            .fontSize(14).fontColor(this.theme.colors.textSecondary).width('100%')
-        }
-        ForEach(this.artifacts, (artifact: BuildArtifact) => {
-          Column({ space: 10 }) {
-            Text(artifact.name).fontSize(18).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text)
-            Text(artifact.plugin + ' · ' + artifact.bytes + ' 字节').fontSize(13).fontColor(this.theme.colors.textSecondary)
-            Button('导出文件').id('artifact-export-' + artifact.name).enabled(!this.busy).onClick(() => this.exportArtifact(artifact))
-          }.width('100%').alignItems(HorizontalAlign.Start).padding(16)
-            .backgroundColor(this.theme.colors.surface).borderRadius(12)
-        }, (artifact: BuildArtifact) => artifact.path)
-      }.width('100%').constraintSize({ maxWidth: 760 }).alignItems(HorizontalAlign.Start)
-        .padding({ left: 20, right: 20, top: 16, bottom: 40 })
-    }.width('100%').height('100%')
+      }
+      ForEach(this.artifacts, (artifact: BuildArtifact) => {
+        Column({ space: 10 }) {
+          Text(artifact.name).fontSize(18).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text)
+          Text(artifact.plugin + ' · ' + artifact.bytes + ' 字节').fontSize(13).fontColor(this.theme.colors.textSecondary)
+          Button('导出文件').id('artifact-export-' + artifact.name).enabled(!this.busy).onClick(() => this.exportArtifact(artifact))
+        }.width('100%').alignItems(HorizontalAlign.Start).padding(16)
+          .backgroundColor(this.theme.colors.surface).borderRadius(12)
+      }, (artifact: BuildArtifact) => artifact.path)
+    }.width('100%').alignItems(HorizontalAlign.Start)
   }
   build() {
     Stack() {
-      NativePage({ title: '编译产物', theme: this.theme, scrollControllers: () => [this.scroller],
+      NativeScrollPage({ title: '编译产物', theme: this.theme, scroller: this.scroller,
+        horizontalPadding: 20, topSpacing: 16, bottomSpacing: 40,
         content: () => { this.content(); } })
     }.width('100%').height('100%')
   }

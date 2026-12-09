@@ -2,7 +2,7 @@
  * 最近项目页
  * 展示最近打开的文件列表（离线）
  */
-import { NativePage } from '../components/NativePage';
+import { NativeScrollPage } from '../components/NativePage';
 import { router } from '@kit.ArkUI';
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
@@ -101,7 +101,7 @@ struct RecentProjects {
 
   build() {
     Stack() {
-      NativePage({ title: $r('app.string.recent_projects_title'), theme: this.currentTheme,
+      NativeScrollPage({ title: $r('app.string.recent_projects_title'), theme: this.currentTheme,
         content: () => { this.recentContent(); } })
     }.width('100%').height('100%')
   }
@@ -117,21 +117,20 @@ struct RecentProjects {
       }.width('100%')
       if (this.recentFiles.length === 0) {
         Text($r('app.string.recent_projects_empty')).fontSize(15).fontColor(this.currentTheme.colors.textSecondary)
-          .layoutWeight(1).width('100%').textAlign(TextAlign.Center)
+          .width('100%').padding({ top: 48, bottom: 48 }).textAlign(TextAlign.Center)
       } else {
-        List({ space: 8 }) {
+        Column({ space: 8 }) {
           ForEach(this.recentFiles, (file: RecentFile) => {
-            ListItem() {
-              Column({ space: 6 }) {
-                Text(file.name).fontSize(16).fontColor(this.currentTheme.colors.text)
-                Text(file.path).fontSize(12).fontColor(this.currentTheme.colors.textSecondary)
-                Text(this.formatTime(file.lastOpened)).fontSize(11).fontColor(this.currentTheme.colors.textSecondary)
-              }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
-                .backgroundColor(this.currentTheme.colors.surface).borderRadius(16)
-            }.onClick(() => this.openRecentFile(file))
+            Column({ space: 6 }) {
+              Text(file.name).fontSize(16).fontColor(this.currentTheme.colors.text)
+              Text(file.path).fontSize(12).fontColor(this.currentTheme.colors.textSecondary)
+              Text(this.formatTime(file.lastOpened)).fontSize(11).fontColor(this.currentTheme.colors.textSecondary)
+            }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
+              .backgroundColor(this.currentTheme.colors.surface).borderRadius(16)
+              .onClick(() => this.openRecentFile(file))
           }, (file: RecentFile) => file.path)
-        }.layoutWeight(1).width('100%').scrollBar(BarState.Auto)
+        }.width('100%')
       }
-    }.width('100%').height('100%').padding(16)
+    }.width('100%')
   }
 }

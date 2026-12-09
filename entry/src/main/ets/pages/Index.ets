@@ -1,12 +1,15 @@
 import { router } from '@kit.ArkUI';
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
-import { NativePage } from '../components/NativePage';
+import { NativePage, nativeTitleTopInset, nativeBottomInset } from '../components/NativePage';
+import { NativeFullViewport } from '../services/NativeUIService';
 
 @Entry
 @Component
 struct Index {
   @State starting: boolean = false;
+  @StorageProp('topRectHeight') topRectHeight: number = 0;
+  @StorageProp('bottomRectHeight') bottomRectHeight: number = 0;
 
   private async startEditing(): Promise<void> {
     if (this.starting) { return; }
@@ -42,7 +45,12 @@ struct Index {
       Button(this.starting ? '正在打开…' : '开始编写').height(48).width('100%')
         .constraintSize({ maxWidth: 440 }).enabled(!this.starting).onClick(() => this.startEditing())
       Text('origo-code · 鸿蒙原生开源代码编辑器').fontSize(12).fontColor($r('sys.color.ohos_id_color_text_secondary'))
-    }.width('100%').height('100%').padding(24)
+    }.width('100%').attributeModifier(new NativeFullViewport()).padding({
+      left: 24,
+      right: 24,
+      top: 16 + nativeTitleTopInset(this.getUIContext(), this.topRectHeight),
+      bottom: 24 + nativeBottomInset(this.getUIContext(), this.bottomRectHeight)
+    })
       .backgroundColor($r('sys.color.ohos_id_color_background'))
   }
 

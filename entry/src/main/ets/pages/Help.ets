@@ -2,7 +2,7 @@
  * 帮助与快捷键页 - 液态玻璃设计
  * 离线说明与快捷键列表
  */
-import { NativePage } from '../components/NativePage';
+import { NativeScrollPage } from '../components/NativePage';
 import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import pasteboard from '@ohos.pasteboard';
@@ -47,23 +47,19 @@ struct Help {
 
   build() {
     Stack() {
-      NativePage({ title: $r('app.string.help_title'), theme: this.currentTheme, content: () => { this.pageContent(); } })
+      NativeScrollPage({ title: $r('app.string.help_title'), theme: this.currentTheme, content: () => { this.pageContent(); } })
     }.width('100%').height('100%')
   }
 
   @Builder
   pageContent() {
-    Scroll() {
-          Column({ space: 16 }) {
-            this.buildQuickStart()
-            this.buildShortcuts()
-            this.buildGestures()
-            this.buildTips()
-            this.buildOpenSource()
-          }
-          .width('100%')
-          .padding(16)
-        }.width('100%').height('100%').scrollBar(BarState.Auto)
+    Column({ space: 16 }) {
+      this.buildQuickStart()
+      this.buildShortcuts()
+      this.buildGestures()
+      this.buildTips()
+      this.buildOpenSource()
+    }.width('100%')
   }
 
   @Builder

@@ -2,7 +2,8 @@
  * 元代码 用户协议页面
  * 首次启动时显示，同意后不再显示
  */
-import { NativePage } from '../components/NativePage';
+import { NativePage, nativeTitleTopInset, nativeBottomInset } from '../components/NativePage';
+import { NativeFullViewport } from '../services/NativeUIService';
 import { router } from '@kit.ArkUI';
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
@@ -20,9 +21,12 @@ struct Agreement {
 
   @State isAgreed: boolean = false;
   @State isLoading: boolean = true;
+  @StorageProp('topRectHeight') topRectHeight: number = 0;
+  @StorageProp('bottomRectHeight') bottomRectHeight: number = 0;
 
   private context: common.UIAbilityContext | null = null;
   private dataPreferences: preferences.Preferences | null = null;
+  private scroller: Scroller = new Scroller();
 
   async aboutToAppear() {
     this.context = this.getUIContext().getHostContext() as common.UIAbilityContext;
@@ -60,30 +64,66 @@ struct Agreement {
 
   build() {
     Stack() {
-      NativePage({ title: '用户协议与隐私政策', showBack: false, content: () => { this.agreementContent(); } })
+      NativePage({
+        title: '用户协议与隐私政策',
+        showBack: false,
+        scrollControllers: () => [this.scroller],
+        content: () => { this.agreementContent(); }
+      })
     }.width('100%').height('100%')
   }
 
   @Builder
   agreementContent() {
-    Column({ space: 16 }) {
+    Stack({ alignContent: Alignment.Bottom }) {
       if (this.isLoading) {
-        LoadingProgress().width(40).height(40)
+        Column() {
+          LoadingProgress().width(40).height(40)
+        }.width('100%').height('100%').justifyContent(FlexAlign.Center)
       } else {
-        Scroll() {
-          Text(this.getAgreementText()).fontSize(15).lineHeight(26)
-            .fontColor($r('sys.color.ohos_id_color_text_primary')).width('100%')
-        }.layoutWeight(1).width('100%').scrollBar(BarState.Auto)
-        Row({ space: 12 }) {
-          Checkbox().select(this.isAgreed).onChange((value: boolean) => { this.isAgreed = value; })
-          Text('我已阅读并同意以上协议').fontSize(14)
-            .fontColor($r('sys.color.ohos_id_color_text_primary')).layoutWeight(1)
-        }.width('100%')
-        Button('同意并继续').width('100%').height(48).enabled(this.isAgreed)
-          .onClick(() => this.acceptAgreement())
+        Scroll(this.scroller) {
+          Column() {
+            Text(this.getAgreementText()).fontSize(15).lineHeight(26)
+              .fontColor($r('sys.color.ohos_id_color_text_primary')).width('100%')
+          }
+          .width('100%')
+          .constraintSize({ maxWidth: 760 })
+          .padding({
+            left: 24,
+            right: 24,
+            top: 16 + nativeTitleTopInset(this.getUIContext(), this.topRectHeight),
+            bottom: 148 + nativeBottomInset(this.getUIContext(), this.bottomRectHeight)
+          })
+        }
+        .width('100%')
+        .align(Alignment.Top)
+        .attributeModifier(new NativeFullViewport())
+        .scrollBar(BarState.Auto)
+        .edgeEffect(EdgeEffect.Spring)
+
+        Column({ space: 12 }) {
+          Row({ space: 12 }) {
+            Checkbox().select(this.isAgreed).onChange((value: boolean) => { this.isAgreed = value; })
+            Text('我已阅读并同意以上协议').fontSize(14)
+              .fontColor($r('sys.color.ohos_id_color_text_primary')).layoutWeight(1)
+          }.width('100%')
+          Button('同意并继续').width('100%').height(48).enabled(this.isAgreed)
+            .onClick(() => this.acceptAgreement())
+        }
+        .width('100%')
+        .constraintSize({ maxWidth: 760 })
+        .padding({
+          left: 24,
+          right: 24,
+          top: 12,
+          bottom: 16 + nativeBottomInset(this.getUIContext(), this.bottomRectHeight)
+        })
+        .backgroundColor($r('sys.color.ohos_id_color_background'))
       }
-    }.width('100%').height('100%').padding(24)
-      .backgroundColor($r('sys.color.ohos_id_color_background'))
+    }
+    .width('100%')
+    .attributeModifier(new NativeFullViewport())
+    .backgroundColor($r('sys.color.ohos_id_color_background'))
   }
 
   private getAgreementText(): string {
