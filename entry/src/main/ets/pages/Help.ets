@@ -7,7 +7,14 @@ import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import pasteboard from '@ohos.pasteboard';
 import { ThemeService, Theme } from '../services/ThemeService';
-import { GITHUB_REPO_URL, GITHUB_REPO_LABEL, openExternalUrl } from '../common/AppLinks';
+import {
+  GITHUB_REPO_URL,
+  GITHUB_REPO_LABEL,
+  OFFICIAL_SITE_URL,
+  OFFICIAL_SITE_LABEL,
+  SUPPORT_EMAIL,
+  openExternalUrl
+} from '../common/AppLinks';
 
 @Entry
 @Component
@@ -184,9 +191,9 @@ struct Help {
   @Builder
   buildOpenSource() {
     Column() {
-      this.buildSectionTitle('开源仓库')
+      this.buildSectionTitle('官网与开源')
       Column({ space: 10 }) {
-        Text('origo-code（元代码）基于 MIT 协议开源，欢迎浏览源码、提交 Issue 或贡献插件。')
+        Text(`origo-code（元代码）基于 MIT 协议开源，欢迎访问官网 ${OFFICIAL_SITE_LABEL}、浏览源码或通过 ${SUPPORT_EMAIL} 联系反馈。`)
           .fontSize(13)
           .fontColor(this.currentTheme.colors.textSecondary)
           .width('100%')
@@ -196,9 +203,20 @@ struct Help {
           .fontColor(this.currentTheme.colors.primary)
           .width('100%')
         Row({ space: 10 }) {
-          Button('在浏览器打开')
+          Button('访问官网')
             .height(36)
             .fontSize(13)
+            .onClick(() => {
+              const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+              openExternalUrl(ctx, OFFICIAL_SITE_URL).then((ok: boolean) => {
+                if (!ok) { this.copyTextUrl(OFFICIAL_SITE_URL, '官网地址已复制'); }
+              });
+            })
+          Button('开源仓库')
+            .height(36)
+            .fontSize(13)
+            .fontColor(this.currentTheme.colors.text)
+            .backgroundColor(this.currentTheme.colors.background)
             .onClick(() => {
               const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
               openExternalUrl(ctx, GITHUB_REPO_URL).then((ok: boolean) => {
@@ -223,11 +241,15 @@ struct Help {
   }
 
   private copyRepoUrl(): void {
+    this.copyTextUrl(GITHUB_REPO_URL, 'GitHub 地址已复制');
+  }
+
+  private copyTextUrl(url: string, toastText: string): void {
     try {
       const pasteboardInstance = pasteboard.getSystemPasteboard();
-      const pasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, GITHUB_REPO_URL);
+      const pasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, url);
       pasteboardInstance.setData(pasteData).then(() => {
-        this.getUIContext().getPromptAction().showToast({ message: 'GitHub 地址已复制' });
+        this.getUIContext().getPromptAction().showToast({ message: toastText });
       }).catch(() => {});
     } catch (_) {}
   }

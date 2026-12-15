@@ -34,6 +34,8 @@ import { CodeTemplate, CodeTemplateData } from '../models/CodeTemplateModel';
 import { NewFileDialog } from '../components/NewFileDialog';
 import { TemplateDialog } from '../components/TemplateDialog';
 import { LetterDialog } from '../components/LetterDialog';
+import { RatingPromptOverlay } from '../components/RatingPromptOverlay';
+import { RatingPromptManager, RATING_PROMPT_VISIBLE_KEY } from '../services/RatingPromptManager';
 import { nativeSpringCurve } from '../components/NativeUIPrimitives';
 import { ResponsiveLayout, EditorState, EditorCallbacks } from '../components/layouts/ResponsiveLayout';
 import { EditorControllerBridge, SearchMatchSpan } from '../components/CodeEditorView';
@@ -132,6 +134,7 @@ struct CodeEditor {
 
   // 用于强制刷新布局的计数器
   @State layoutRefreshCounter: number = 0;
+  @StorageProp(RATING_PROMPT_VISIBLE_KEY) ratingPromptVisible: boolean = false;
   
   // 对话框控制器
   private newFileDialogController: CustomDialogController = new CustomDialogController({
@@ -286,8 +289,10 @@ struct CodeEditor {
     // 加载字体大小设置
     this.loadFontSize();
 
-    // 首次进入编辑器显示致用户的一封信
-    this.showLetterIfNeeded();
+    // 首次进入编辑器显示致用户的一封信；若已展示过则执行低打扰概率性好评检查
+    if (!this.showLetterIfNeeded()) {
+      RatingPromptManager.shared.scheduleColdLaunchCheck(this.internalFiles.length);
+    }
   }
   
   /**
@@ -314,9 +319,9 @@ struct CodeEditor {
     router.pushUrl({ url: 'pages/Settings' });
   }
 
-  private showLetterIfNeeded() {
+  private showLetterIfNeeded(): boolean {
     try {
-      if (!this.context) return;
+      if (!this.context) return false;
       const store = preferences.getPreferencesSync(this.context, { name: 'user_settings' });
       const shown = store.getSync('letter_shown', false) as boolean;
       if (!shown) {
@@ -334,9 +339,12 @@ struct CodeEditor {
           customStyle: true
         });
         this.letterDialogController.open();
+        return true;
       }
+      return false;
     } catch (e) {
       console.error('showLetterIfNeeded error:', JSON.stringify(e));
+      return false;
     }
   }
 
@@ -561,12 +569,16 @@ struct CodeEditor {
           this.saveCurrentTabState();
           this.showToast('保存成功');
           this.loadInternalFiles();
+          RatingPromptManager.shared.recordPositiveAction();
+          RatingPromptManager.shared.schedulePostActionCheck(this.internalFiles.length);
         } catch (e) {
           this.showToast('保存失败');
         }
       } else {
         // 外部文件，使用原有方法
         await this.saveToPath(this.filePath);
+        RatingPromptManager.shared.recordPositiveAction();
+        RatingPromptManager.shared.schedulePostActionCheck(this.internalFiles.length);
       }
     } else {
       // 如果没有文件路径，检查是否是未命名文件
@@ -581,6 +593,8 @@ struct CodeEditor {
           this.saveCurrentTabState();
           this.showToast('保存成功');
           this.loadInternalFiles();
+          RatingPromptManager.shared.recordPositiveAction();
+          RatingPromptManager.shared.schedulePostActionCheck(this.internalFiles.length);
         } catch (e) {
           this.showToast('创建文件失败，请选择保存位置');
           await this.saveFileAs();
@@ -872,6 +886,10 @@ struct CodeEditor {
         throw new Error('插件命令执行失败（退出码：' + result.exitCode + '）');
       }
       this.appendRunHistory(result.exitCode === 0, result.duration);
+      if (result.exitCode === 0) {
+        RatingPromptManager.shared.recordPositiveAction();
+        RatingPromptManager.shared.schedulePostActionCheck(this.internalFiles.length);
+      }
     } catch (error) {
       this.lastRunDurationMs = Date.now() - start;
       this.lastRunExitCode = 1;
@@ -1203,6 +1221,9 @@ struct CodeEditor {
         webController: this.webController,
         editorBridge: this.editorBridge
       })
+      if (this.ratingPromptVisible) {
+        RatingPromptOverlay({ theme: this.currentTheme })
+      }
     }
     .width('100%')
     .height('100%')
@@ -1685,6 +1706,10 @@ struct CodeEditor {
       this.consoleLogs = [...this.consoleLogs,
         `[System] Execution completed in ${result.duration}ms (Exit Code: ${result.exitCode})`];
       this.appendRunHistory(result.exitCode === 0, result.duration);
+      if (result.exitCode === 0) {
+        RatingPromptManager.shared.recordPositiveAction();
+        RatingPromptManager.shared.schedulePostActionCheck(this.internalFiles.length);
+      }
     } catch (error) {
       this.lastRunDurationMs = Date.now() - runStart;
       this.lastRunExitCode = 1;

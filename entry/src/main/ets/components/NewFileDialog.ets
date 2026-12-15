@@ -85,7 +85,8 @@ export struct NewFileDialog {
       }
       .width('100%')
     }
-    .width(360)
+    .width('88%')
+    .constraintSize({ maxWidth: 380 })
     .padding(20)
     .backgroundColor(this.bgColor)
     .borderRadius(12)

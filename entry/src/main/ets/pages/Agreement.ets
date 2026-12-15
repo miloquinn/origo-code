@@ -7,6 +7,13 @@ import { NativeFullViewport } from '../services/NativeUIService';
 import { router } from '@kit.ArkUI';
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
+import {
+  OFFICIAL_SITE_URL,
+  PRIVACY_POLICY_URL,
+  USER_TERMS_URL,
+  SUPPORT_EMAIL,
+  openExternalUrl
+} from '../common/AppLinks';
 
 @Entry
 @Component
@@ -93,23 +100,45 @@ struct Agreement {
         .scrollBar(BarState.Auto)
         .edgeEffect(EdgeEffect.Spring)
 
-        Column({ space: 12 }) {
-          Row({ space: 12 }) {
-            Checkbox().select(this.isAgreed).onChange((value: boolean) => { this.isAgreed = value; })
-            Text('我已阅读并同意以上协议').fontSize(14)
-              .fontColor($r('sys.color.ohos_id_color_text_primary')).layoutWeight(1)
-          }.width('100%')
-          Button('同意并继续').width('100%').height(48).enabled(this.isAgreed)
-            .onClick(() => this.acceptAgreement())
+        Column() {
+          Column({ space: 12 }) {
+            Row({ space: 16 }) {
+              Text('查看完整用户协议')
+                .fontSize(13)
+                .fontColor($r('sys.color.ohos_id_color_emphasize'))
+                .onClick(() => {
+                  void openExternalUrl(this.context, USER_TERMS_URL);
+                })
+              Text('·')
+                .fontSize(13)
+                .fontColor($r('sys.color.ohos_id_color_text_secondary'))
+              Text('查看完整隐私政策')
+                .fontSize(13)
+                .fontColor($r('sys.color.ohos_id_color_emphasize'))
+                .onClick(() => {
+                  void openExternalUrl(this.context, PRIVACY_POLICY_URL);
+                })
+            }.width('100%')
+
+            Row({ space: 12 }) {
+              Checkbox().select(this.isAgreed).onChange((value: boolean) => { this.isAgreed = value; })
+              Text('我已阅读并同意以上协议').fontSize(14)
+                .fontColor($r('sys.color.ohos_id_color_text_primary')).layoutWeight(1)
+            }.width('100%')
+            Button('同意并继续').width('100%').height(48).enabled(this.isAgreed)
+              .onClick(() => this.acceptAgreement())
+          }
+          .width('100%')
+          .constraintSize({ maxWidth: 760 })
+          .padding({
+            left: 24,
+            right: 24,
+            top: 12,
+            bottom: 16 + nativeBottomInset(this.getUIContext(), this.bottomRectHeight)
+          })
         }
         .width('100%')
-        .constraintSize({ maxWidth: 760 })
-        .padding({
-          left: 24,
-          right: 24,
-          top: 12,
-          bottom: 16 + nativeBottomInset(this.getUIContext(), this.bottomRectHeight)
-        })
+        .alignItems(HorizontalAlign.Center)
         .backgroundColor($r('sys.color.ohos_id_color_background'))
       }
     }
@@ -121,7 +150,7 @@ struct Agreement {
   private getAgreementText(): string {
     return `元代码 用户协议与隐私政策
 
-更新日期：2026年10月11日
+更新日期：2026年12月15日
 
 欢迎使用元代码！在使用本应用之前，请您仔细阅读以下条款。
 
@@ -162,7 +191,10 @@ struct Agreement {
 
 七、联系方式
 
-如有任何问题或建议，欢迎通过应用内反馈功能联系我们。
+如有任何问题或建议，欢迎通过应用内反馈功能联系我们，或发送邮件至 ${SUPPORT_EMAIL}。
+官方网站：${OFFICIAL_SITE_URL}
+隐私政策：${PRIVACY_POLICY_URL}
+用户协议：${USER_TERMS_URL}
 
 感谢您选择元代码！`;
   }

@@ -573,12 +573,17 @@ export struct NativeWorkspace {
         }.layoutWeight(1).width('100%').height('100%')
       }
       .showSideBar(this.state.showFileBrowser).showControlButton(false)
-      .sideBarWidth(this.wideSidebarWidth()).minSideBarWidth(240).maxSideBarWidth(360).minContentWidth(420)
+      .sideBarWidth(this.wideSidebarWidth()).minSideBarWidth(200).maxSideBarWidth(360).minContentWidth(320)
       .autoHide(false).divider({ strokeWidth: 12, color: Color.Transparent })
       // Visibility comes from the workspace; delayed native transition events must not toggle it back.
       .layoutWeight(1).height('100%').clip(true)
     }
-    .width('100%').height('100%').padding({ left: 12, right: 12, top: 8, bottom: 20 })
+    .width('100%').height('100%').padding({
+      left: 12,
+      right: 12,
+      top: 8,
+      bottom: 12 + nativeBottomInset(this.getUIContext(), this.bottomRectHeight)
+    })
     .onAreaChange((_old: Area, area: Area) => {
       this.workspaceHeight = Math.max(0, Number(area.height) - 28);
     })

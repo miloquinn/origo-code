@@ -9,7 +9,18 @@ import { preferences } from '@kit.ArkData';
 import { ThemeService, Theme } from '../services/ThemeService';
 import { NativeUIService, NativeFullViewport } from '../services/NativeUIService';
 import { NATIVE_MINI_TITLE_HEIGHT, nativeTitleTopInset, nativeBottomInset } from './NativePage';
-import { GITHUB_REPO_URL, GITHUB_REPO_LABEL, GITHUB_ISSUES_URL, openExternalUrl } from '../common/AppLinks';
+import {
+  GITHUB_REPO_URL,
+  GITHUB_REPO_LABEL,
+  GITHUB_ISSUES_URL,
+  OFFICIAL_SITE_URL,
+  OFFICIAL_SITE_LABEL,
+  PRIVACY_POLICY_URL,
+  USER_TERMS_URL,
+  SUPPORT_EMAIL,
+  openExternalUrl
+} from '../common/AppLinks';
+import { RatingPromptManager } from '../services/RatingPromptManager';
 import pasteboard from '@ohos.pasteboard';
 
 interface DialogResult {
@@ -162,7 +173,7 @@ export struct SettingsContent {
       if (!this.context) return;
       const want: Want = {
         action: 'ohos.want.action.sendToData',
-        uri: 'mailto:1271791804@qq.com?subject=元代码反馈&body=请描述您的问题或建议：'
+        uri: `mailto:${SUPPORT_EMAIL}?subject=元代码反馈&body=请描述您的问题或建议：`
       };
       this.context.startAbility(want).catch(() => {
         this.showFeedbackDialog();
@@ -173,10 +184,19 @@ export struct SettingsContent {
   }
 
   private showFeedbackDialog() {
-    this.getUIContext().showAlertDialog({
+    this.getUIContext().getPromptAction().showDialog({
       title: '反馈方式',
-      message: '请发送邮件至：1271791804@qq.com',
-      confirm: { value: '确定', action: () => {} }
+      message: `请发送邮件至：${SUPPORT_EMAIL}`,
+      buttons: [
+        { text: '复制邮箱', color: this.currentTheme.colors.primary },
+        { text: '确定', color: this.currentTheme.colors.textSecondary }
+      ]
+    }).then((result: DialogResult) => {
+      if (result.index === 0) {
+        this.copyText(SUPPORT_EMAIL, '邮箱已复制');
+      }
+    }).catch((err: Error) => {
+      console.error('showFeedbackDialog error:', err.message);
     });
   }
 
@@ -423,13 +443,38 @@ export struct SettingsContent {
         .width('100%').padding({ left: 4, bottom: 8 })
 
       Column() {
-        this.buildItem($r('app.string.settings_version'), `${this.appVersion} (${this.buildNumber})`, false)
-        Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
-        this.buildItem($r('app.string.settings_app_name'), '元代码', false)
+        Row({ space: 14 }) {
+          Image($r('app.media.startIcon'))
+            .width(52)
+            .height(52)
+            .borderRadius(13)
+            .objectFit(ImageFit.Cover)
+          Column({ space: 4 }) {
+            Text('元代码').fontSize(17).fontWeight(FontWeight.Bold).fontColor(this.currentTheme.colors.text)
+            Text(`版本 ${this.appVersion} (${this.buildNumber})`)
+              .fontSize(13).fontColor(this.currentTheme.colors.textSecondary)
+          }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+        }
+        .width('100%')
+        .padding({ left: 12, right: 12, top: 12, bottom: 12 })
+        .alignItems(VerticalAlign.Center)
+
         Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
         this.buildItem($r('app.string.settings_developer'), '谢旺涛', false)
         Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
         this.buildItem('运营', '张思怡', false)
+        Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
+        this.buildLinkItem('官方网站', OFFICIAL_SITE_LABEL, () => {
+          this.openLinkOrCopy(OFFICIAL_SITE_URL);
+        })
+        Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
+        this.buildLinkItem('隐私政策', '查看 >', () => {
+          this.openLinkOrCopy(PRIVACY_POLICY_URL);
+        })
+        Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
+        this.buildLinkItem('用户协议', '查看 >', () => {
+          this.openLinkOrCopy(USER_TERMS_URL);
+        })
         Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
         this.buildLinkItem('开源仓库', GITHUB_REPO_LABEL, () => {
           this.showOpenSourceDialog();
@@ -475,15 +520,7 @@ export struct SettingsContent {
         }
         .width('100%').height(52).padding({ left: 12, right: 12 })
         .onClick(() => {
-          this.getUIContext().getPromptAction().showDialog({
-            title: '感谢支持',
-            message: '请在华为应用市场搜索"元代码"进行评价',
-            buttons: [
-              { text: '好的', color: this.currentTheme.colors.primary }
-            ]
-          }).catch((err: Error) => {
-            console.error('showDialog error:', err.message);
-          });
+          RatingPromptManager.shared.openManually();
         })
       }
       .width('100%').backgroundColor(this.currentTheme.colors.surface).borderRadius(12).padding(4)
@@ -562,12 +599,12 @@ export struct SettingsContent {
     this.copyText(this.repositoryUrl);
   }
 
-  private copyText(value: string): void {
+  private copyText(value: string, successMessage: string = '链接已复制'): void {
     try {
       const pasteboardInstance = pasteboard.getSystemPasteboard();
       const pasteData = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, value);
       pasteboardInstance.setData(pasteData).then(() => {
-        this.getUIContext().getPromptAction().showToast({ message: '链接已复制' });
+        this.getUIContext().getPromptAction().showToast({ message: successMessage });
       }).catch((err: Error) => {
         console.error('copy link error:', err.message);
         this.getUIContext().getPromptAction().showToast({ message: '复制失败' });

@@ -135,7 +135,7 @@ export struct TemplateDialog {
       .padding({ left: 16, right: 16, top: 12, bottom: 16 })
     }
     .width('90%')
-    .constraintSize({ maxHeight: '80%' })
+    .constraintSize({ maxWidth: 520, maxHeight: '80%' })
     .backgroundColor(this.bgColor)
     .borderRadius(16)
   }

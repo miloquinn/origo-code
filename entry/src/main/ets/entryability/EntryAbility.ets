@@ -7,6 +7,7 @@ import { common } from '@kit.AbilityKit';
 import { SystemBarService } from '../services/SystemBarService';
 import { ThemeService } from '../services/ThemeService';
 import { DraftSessionService } from '../services/DraftSessionService';
+import { RatingPromptManager } from '../services/RatingPromptManager';
 
 const DOMAIN = 0x0000;
 
@@ -14,6 +15,7 @@ export default class EntryAbility extends UIAbility {
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     ThemeService.getInstance().initialize(this.context);
     DraftSessionService.getInstance().init(this.context);
+    void RatingPromptManager.shared.initialize(this.context);
     if (want && want.uri) {
       AppStorage.setOrCreate('pendingWantUri', want.uri);
     }

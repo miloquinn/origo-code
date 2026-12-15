@@ -1,5 +1,7 @@
 import { NativePage } from '../components/NativePage';
 import { SettingsContent } from '../components/SettingsContent';
+import { RatingPromptOverlay } from '../components/RatingPromptOverlay';
+import { RATING_PROMPT_VISIBLE_KEY } from '../services/RatingPromptManager';
 import { Theme, ThemeService } from '../services/ThemeService';
 
 @Entry
@@ -7,6 +9,7 @@ import { Theme, ThemeService } from '../services/ThemeService';
 struct Settings {
   @State currentTheme: Theme = ThemeService.getInstance().getCurrentTheme();
   @State active: boolean = true;
+  @StorageProp(RATING_PROMPT_VISIBLE_KEY) ratingPromptVisible: boolean = false;
   private removeThemeListener?: () => void;
   private settingsScroller: Scroller = new Scroller();
 
@@ -36,6 +39,9 @@ struct Settings {
       NativePage({ title: $r('app.string.settings_title'), theme: this.currentTheme,
         scrollControllers: () => [this.settingsScroller],
         content: () => { this.settingsContent(); } })
+      if (this.ratingPromptVisible) {
+        RatingPromptOverlay({ theme: this.currentTheme })
+      }
     }.width('100%').height('100%')
   }
 }
