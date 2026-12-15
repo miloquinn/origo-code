@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>用户协议 · 元代码 Origo Code</title>
+  <link rel="icon" type="image/png" href="/assets/icon.png" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true">
+    <div class="glow-a"></div>
+    <div class="glow-b"></div>
+  </div>
+
+  <div class="page">
+    <header class="nav">
+      <a class="brand" href="/">
+        <img src="/assets/icon.png" alt="Origo Code" />
+        <span class="brand-name" id="brandName">元代码</span>
+      </a>
+      <nav class="nav-links">
+        <a href="/privacy" id="navPrivacy">隐私政策</a>
+        <a href="/terms" class="active" id="navTerms">用户协议</a>
+        <a href="https://apps.origo.xin" id="navApps">应用矩阵</a>
+        <button class="lang-btn" id="langBtn" type="button">EN</button>
+      </nav>
+    </header>
+
+    <main class="doc-wrap">
+      <h1 id="docTitle"></h1>
+      <div class="doc-meta" id="docMeta"></div>
+      <div id="docBody"></div>
+    </main>
+
+    <footer class="footer">
+      <span id="footerCopy"></span>
+      <div class="footer-links">
+        <a href="/" id="footHome">首页</a>
+        <a href="/privacy" id="footPrivacy">隐私政策</a>
+        <a href="/terms" id="footTerms">用户协议</a>
+      </div>
+    </footer>
+  </div>
+
+  <script>
+    const DOC = {
+      zh: {
+        pageTitle: '用户协议 · 元代码 Origo Code',
+        brand: '元代码',
+        privacy: '隐私政策',
+        terms: '用户协议',
+        apps: '应用矩阵',
+        home: '首页',
+        langToggle: 'EN',
+        title: '元代码（Origo Code）用户协议',
+        meta: '更新日期：2026 年 12 月 15 日 · 包名：com.niki.xxcode · 开源协议：MIT License',
+        sections: [
+          ['1. 服务与开源协议', '元代码（Origo Code）是由个人开发者谢旺涛维护的 HarmonyOS 原生开源代码编辑器，源代码遵循 MIT License 发布于 github.com/miloquinn/origo-code。使用本应用即表示您同意本协议。'],
+          ['2. 本地代码与备份责任', '您的代码文件与未保存草稿均保存在本机设备中。在卸载应用、清理存储或更换设备前，请自行导出或通过 Git / 外部存储备份重要项目文件。'],
+          ['3. 第三方插件说明', '应用支持安装社区或本地插件。第三方插件由其各自作者维护，请在安装前核对来源及权限声明，并仅安装您信任的插件。'],
+          ['4. 联系方式', '如对本协议有疑问或需反馈问题，请发送邮件至 xorigo@outlook.com 或提交 GitHub Issue。']
+        ],
+        footer: '© 2026 元代码 Origo Code · 开发者 谢旺涛 · xorigo@outlook.com'
+      },
+      en: {
+        pageTitle: 'Terms of Use · Origo Code',
+        brand: 'Origo Code',
+        privacy: 'Privacy',
+        terms: 'Terms',
+        apps: 'Apps',
+        home: 'Home',
+        langToggle: '中文',
+        title: 'Origo Code Terms of Use',
+        meta: 'Updated: December 15, 2026 · Bundle ID: com.niki.xxcode · MIT License',
+        sections: [
+          ['1. Service & Open-Source License', 'Origo Code is an open-source native HarmonyOS code editor maintained by Xie Wangtao under the MIT License at github.com/miloquinn/origo-code.'],
+          ['2. Local Code & Backup', 'All projects and drafts live locally on your device. Please export or back up important files before uninstalling the app or resetting your device.'],
+          ['3. Third-Party Plugins', 'Community and local plugins are maintained by their respective authors. Review permissions and only install plugins from trusted sources.'],
+          ['4. Contact', 'For questions or feedback, contact xorigo@outlook.com or open a GitHub Issue.']
+        ],
+        footer: '© 2026 Origo Code · Developed by Xie Wangtao · xorigo@outlook.com'
+      }
+    };
+
+    function detectLang() {
+      const q = new URLSearchParams(location.search).get('lang');
+      if (q === 'en' || q === 'zh') return q;
+      const saved = localStorage.getItem('origo_code_lang');
+      if (saved === 'en' || saved === 'zh') return saved;
+      return (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+    }
+
+    let lang = detectLang();
+
+    function render() {
+      const d = DOC[lang];
+      document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      document.title = d.pageTitle;
+      document.getElementById('brandName').textContent = d.brand;
+      document.getElementById('navPrivacy').textContent = d.privacy;
+      document.getElementById('navTerms').textContent = d.terms;
+      document.getElementById('navApps').textContent = d.apps;
+      document.getElementById('langBtn').textContent = d.langToggle;
+      document.getElementById('docTitle').textContent = d.title;
+      document.getElementById('docMeta').textContent = d.meta;
+      document.getElementById('footerCopy').textContent = d.footer;
+      document.getElementById('footHome').textContent = d.home;
+      document.getElementById('footPrivacy').textContent = d.privacy;
+      document.getElementById('footTerms').textContent = d.terms;
+      document.getElementById('docBody').innerHTML = d.sections
+        .map(([h, p]) => `<section class="doc-section"><h2>${h}</h2><p>${p}</p></section>`)
+        .join('');
+    }
+
+    document.getElementById('langBtn').addEventListener('click', () => {
+      lang = lang === 'zh' ? 'en' : 'zh';
+      localStorage.setItem('origo_code_lang', lang);
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

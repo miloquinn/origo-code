@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>元代码 · Origo Code — 鸿蒙原生开源代码编辑器</title>
+  <meta name="description" content="元代码（Origo Code）— 面向 HarmonyOS 的原生开源代码编辑器，支持多语言本地离线执行、在线插件市场与 WebAssembly 工具链。" />
+  <link rel="icon" type="image/png" href="/assets/icon.png" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="backdrop" aria-hidden="true">
+    <div class="glow-a"></div>
+    <div class="glow-b"></div>
+  </div>
+
+  <div class="page">
+    <header class="nav">
+      <a class="brand" href="/">
+        <img src="/assets/icon.png" alt="Origo Code" />
+        <span class="brand-name" id="brandName">元代码</span>
+      </a>
+      <nav class="nav-links">
+        <a href="/privacy" id="navPrivacy">隐私政策</a>
+        <a href="/terms" id="navTerms">用户协议</a>
+        <a href="https://apps.origo.xin" id="navApps">应用矩阵</a>
+        <button class="lang-btn" id="langBtn" type="button">EN</button>
+      </nav>
+    </header>
+
+    <main>
+      <section class="hero">
+        <img class="hero-icon" src="/assets/icon.png" alt="Origo Code" />
+        <h1 id="heroTitle">鸿蒙原生开源代码编辑器</h1>
+        <p id="heroSub"></p>
+        <div class="cta-row" id="ctaHost"></div>
+        <div class="hero-note" id="heroNote"></div>
+      </section>
+
+      <section class="features" id="featuresGrid"></section>
+    </main>
+
+    <footer class="footer">
+      <span id="footerCopy"></span>
+      <div class="footer-links">
+        <a href="https://apps.origo.xin" id="footApps">全部应用</a>
+        <a href="/privacy" id="footPrivacy">隐私政策</a>
+        <a href="/terms" id="footTerms">用户协议</a>
+      </div>
+    </footer>
+  </div>
+
+  <script src="/site-config.js"></script>
+  <script>
+    const COPY = {
+      zh: {
+        pageTitle: '元代码 · Origo Code — 鸿蒙原生开源代码编辑器',
+        brand: '元代码',
+        privacy: '隐私政策',
+        terms: '用户协议',
+        apps: '应用矩阵',
+        allApps: '全部应用',
+        langToggle: 'EN',
+        heroTitle: '鸿蒙原生开源代码编辑器',
+        heroSub: '基于 ArkUI + UI Design Kit 构建，内置多语言本机离线执行环境、在线插件市场与 WebAssembly 工具链扩展。MIT 开源，永久免费。',
+        ctaLive: '前往华为应用市场下载',
+        ctaPending: '华为应用市场搜索「元代码」',
+        github: 'GitHub 开源仓库',
+        note: 'v4.2.0 · HarmonyOS API 12+ · MIT 开源 · 本地离线运行',
+        features: [
+          ['多语言本地离线执行', '随包内置 JavaScript、TypeScript、Python 3.12、Lua 5.4 与 SQLite 运行时，并可通过 C/C++ WASM 插件本地编译运行，不上传你的代码。'],
+          ['原生沉浸编辑体验', '基于 RichEditor 增量语法高亮、项目全文搜索、草稿自动恢复与 Markdown 实时分栏预览，手机与平板/2in1 设备自适应布局。'],
+          ['在线插件市场与扩展', '支持在线插件市场一键安装、GitHub 仓库直装、SHA-256 完整性核验、命令面板（Ctrl+Shift+P）与工作区热重载。']
+        ],
+        footer: '© 2026 元代码 Origo Code · 开发者 谢旺涛 · MIT License'
+      },
+      en: {
+        pageTitle: 'Origo Code — Native Open-Source Code Editor for HarmonyOS',
+        brand: 'Origo Code',
+        privacy: 'Privacy',
+        terms: 'Terms',
+        apps: 'Apps',
+        allApps: 'All Apps',
+        langToggle: '中文',
+        heroTitle: 'Native Open-Source Code Editor',
+        heroSub: 'Built natively for HarmonyOS with ArkUI and UI Design Kit. Features on-device multi-language execution, an online plugin marketplace, and WebAssembly toolchains under MIT License.',
+        ctaLive: 'Download on Huawei AppGallery',
+        ctaPending: 'Search "Origo Code" on AppGallery',
+        github: 'GitHub Repository',
+        note: 'v4.2.0 · HarmonyOS API 12+ · MIT License · Offline Runtimes',
+        features: [
+          ['Offline Multi-Language Runtimes', 'Bundled JavaScript, TypeScript, Python 3.12, Lua 5.4, and SQLite runtimes plus Clang C/C++ WebAssembly via plugin — your code never leaves your device.'],
+          ['Native HarmonyOS Editing', 'Incremental RichEditor syntax highlighting, workspace search, draft recovery, and live Markdown split preview across phones, tablets, and 2-in-1 devices.'],
+          ['Plugin Marketplace & Open Source', 'Install plugins from the curated catalog or directly from GitHub with SHA-256 verification, Ctrl+Shift+P command palette, and workspace hot reload.']
+        ],
+        footer: '© 2026 Origo Code · Developed by Xie Wangtao · MIT License'
+      }
+    };
+
+    function detectLang() {
+      const q = new URLSearchParams(location.search).get('lang');
+      if (q === 'en' || q === 'zh') return q;
+      const saved = localStorage.getItem('origo_code_lang');
+      if (saved === 'en' || saved === 'zh') return saved;
+      return (navigator.language || '').toLowerCase().startsWith('zh') ? 'zh' : 'en';
+    }
+
+    let lang = detectLang();
+
+    function render() {
+      const t = COPY[lang];
+      const cfg = window.SITE_CONFIG || {};
+      document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
+      document.title = t.pageTitle;
+      document.getElementById('brandName').textContent = t.brand;
+      document.getElementById('navPrivacy').textContent = t.privacy;
+      document.getElementById('navTerms').textContent = t.terms;
+      document.getElementById('navApps').textContent = t.apps;
+      document.getElementById('langBtn').textContent = t.langToggle;
+      document.getElementById('heroTitle').textContent = t.heroTitle;
+      document.getElementById('heroSub').textContent = t.heroSub;
+      document.getElementById('heroNote').textContent = t.note;
+      document.getElementById('footerCopy').textContent = t.footer;
+      document.getElementById('footApps').textContent = t.allApps;
+      document.getElementById('footPrivacy').textContent = t.privacy;
+      document.getElementById('footTerms').textContent = t.terms;
+
+      const primary = cfg.appGalleryUrl
+        ? `<a class="cta-btn" href="${cfg.appGalleryUrl}" target="_blank" rel="noopener noreferrer">${t.ctaLive}</a>`
+        : `<span class="cta-btn pending">${t.ctaPending}</span>`;
+      const gh = cfg.githubUrl
+        ? `<a class="cta-ghost" href="${cfg.githubUrl}" target="_blank" rel="noopener noreferrer">${t.github}</a>`
+        : '';
+      document.getElementById('ctaHost').innerHTML = primary + gh;
+
+      document.getElementById('featuresGrid').innerHTML = t.features
+        .map(([title, desc]) => `<article class="card"><h2>${title}</h2><p>${desc}</p></article>`)
+        .join('');
+    }
+
+    document.getElementById('langBtn').addEventListener('click', () => {
+      lang = lang === 'zh' ? 'en' : 'zh';
+      localStorage.setItem('origo_code_lang', lang);
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

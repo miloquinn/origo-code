@@ -70,7 +70,6 @@ Log.md
 
 # Demo and testing projects (keep local only)
 ui-demo/
-website/
 
 # Development scripts (keep local only)
 run.sh
