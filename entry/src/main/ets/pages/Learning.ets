@@ -6,7 +6,7 @@ import { NativeScrollPage } from '../components/NativePage';
 import { router } from '@kit.ArkUI';
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
-import { ThemeService, Theme } from '../services/ThemeService';
+import { ThemeService, Theme, withAlpha } from '../services/ThemeService';
 import { FileManagerService } from '../services/FileManagerService';
 
 class SampleFile {
@@ -232,7 +232,7 @@ struct Learning {
       .fontSize(10)
       .fontColor(this.currentTheme.colors.primary)
       .padding({ left: 6, right: 6, top: 2, bottom: 2 })
-      .backgroundColor(`${this.currentTheme.colors.primary}15`)
+      .backgroundColor(withAlpha(this.currentTheme.colors.primary, '15'))
       .borderRadius(6)
   }
 
@@ -275,8 +275,8 @@ struct Learning {
               Text(sample.description)
                 .fontSize(12)
                 .fontColor(this.currentTheme.colors.textSecondary)
-                .opacity(0.7)
             }
+            .alignItems(HorizontalAlign.Start)
             .layoutWeight(1)
 
             Button($r('app.string.learning_open'))
@@ -284,8 +284,7 @@ struct Learning {
               .fontSize(12)
               .backgroundColor(this.currentTheme.colors.primary)
               .fontColor(Color.White)
-              .borderRadius(10)
-              .padding({ left: 10, right: 10 })
+              .padding({ left: 14, right: 14 })
               .onClick(() => this.openSample(sample))
           }
 
@@ -294,6 +293,7 @@ struct Learning {
               this.buildTag(point)
             }, (point: string) => point)
           }
+          .width('100%')
 
           Column({ space: 4 }) {
             Text('重点提示')
@@ -304,12 +304,13 @@ struct Learning {
               this.buildBullet(line)
             }, (line: string) => line)
           }
+          .width('100%')
+          .alignItems(HorizontalAlign.Start)
         }
         .width('100%')
-        .padding(12)
+        .padding(16)
         .backgroundColor(this.currentTheme.colors.surface)
-        .borderRadius(12)
-        .border({ width: 1, color: this.currentTheme.colors.border })
+        .borderRadius(16)
       }, (sample: SampleFile) => sample.path)
     }
     .width('100%')

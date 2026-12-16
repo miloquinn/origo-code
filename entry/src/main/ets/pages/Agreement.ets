@@ -91,7 +91,7 @@ struct Agreement {
             left: 24,
             right: 24,
             top: 16 + nativeTitleTopInset(this.getUIContext(), this.topRectHeight),
-            bottom: 148 + nativeBottomInset(this.getUIContext(), this.bottomRectHeight)
+            bottom: 196 + nativeBottomInset(this.getUIContext(), this.bottomRectHeight)
           })
         }
         .width('100%')
@@ -127,6 +127,13 @@ struct Agreement {
             }.width('100%')
             Button('同意并继续').width('100%').height(48).enabled(this.isAgreed)
               .onClick(() => this.acceptAgreement())
+            Text('不同意并退出')
+              .width('100%')
+              .height(36)
+              .textAlign(TextAlign.Center)
+              .fontSize(14)
+              .fontColor($r('sys.color.ohos_id_color_text_secondary'))
+              .onClick(() => { void this.context?.terminateSelf(); })
           }
           .width('100%')
           .constraintSize({ maxWidth: 760 })
@@ -170,7 +177,7 @@ struct Agreement {
 2. 编辑内容与文件在本地处理；JavaScript、TypeScript、Python、Lua 与 SQL 使用安装包内置的运行环境在设备本地执行，无需联网。
 3. 本应用不提供远程代码执行，不会将代码、标准输入或命令行参数上传至第三方运行服务。
 4. 代码运行环境中的文件仅在本次运行期间保留，不会直接读写您的工作区；如需保存编辑内容，请使用应用的保存功能。
-5. 您可以主动从本地安装第三方插件，安装前会展示其声明的能力。获准读取或修改文档的插件可以处理当前文档；修改须通过宿主的文档版本校验。插件只能访问自身包内资源，当前不提供联网、系统文件或工作区目录访问接口。
+5. 您可以从在线插件市场下载插件，也可以从本地安装第三方插件，安装前会展示其声明的能力。在线市场仅从 GitHub / jsDelivr 获取公开的插件目录与插件包，不会上传您的代码、草稿或设备标识。获准读取或修改文档的插件可以处理当前文档；修改须通过宿主的文档版本校验。插件只能访问自身包内资源，插件接口当前不提供联网、系统文件或工作区目录访问接口。
 6. 插件生成的编译产物保存在应用内部，导出由您选择系统文件位置。插件包和发布者名称由作者提供，请自行确认来源；包内哈希用于完整性检查，不代表发布者认证。
 7. 打开、导入与导出文件通过系统文件选择器获取您所选文件的访问权限；应用内文件用于保存您创建的代码。
 

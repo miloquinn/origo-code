@@ -16,13 +16,12 @@ export const RATING_PROMPT_VISIBLE_KEY = 'ratingPromptVisible';
 export const RATING_PROMPT_COPY_INDEX_KEY = 'ratingPromptCopyIndex';
 
 const BUNDLE_NAME = 'com.niki.xxcode';
-const MIN_DAYS_SINCE_INSTALL = 3;
-const MIN_LAUNCH_COUNT = 3;
-const MIN_POSITIVE_ACTIONS = 2;
+const MIN_DAYS_SINCE_INSTALL = 2;
+const MIN_POSITIVE_ACTIONS = 3;
 const COOLDOWN_MS = 14 * 24 * 60 * 60 * 1000;
-const MAX_DISMISS_COUNT = 3;
-const FIRST_PROMPT_PROBABILITY = 0.25;
-const REPEAT_PROMPT_PROBABILITY = 0.15;
+const MAX_DISMISS_COUNT = 2;
+const FIRST_PROMPT_PROBABILITY = 0.35;
+const REPEAT_PROMPT_PROBABILITY = 0.20;
 
 export class RatingPromptManager {
   private static instance: RatingPromptManager | undefined = undefined;
@@ -87,8 +86,8 @@ export class RatingPromptManager {
     this.scheduleCheck(existingFileCount, 900);
   }
 
-  scheduleColdLaunchCheck(existingFileCount: number = 0): void {
-    this.scheduleCheck(existingFileCount, 1800);
+  scheduleColdLaunchCheck(_existingFileCount: number = 0): void {
+    // 取消冷启动硬弹，仅在保存或运行成功的正向爽点时刻柔和调度
   }
 
   private scheduleCheck(existingFileCount: number, delayMs: number): void {
@@ -113,9 +112,9 @@ export class RatingPromptManager {
     }
     const now = Date.now();
     const daysSinceFirst = (now - this.firstLaunchAt) / (24 * 60 * 60 * 1000);
-    const meetsTenure = daysSinceFirst >= MIN_DAYS_SINCE_INSTALL || this.launchCount >= MIN_LAUNCH_COUNT;
     const totalPositives = Math.max(this.positiveActions, existingFileCount);
-    if (!meetsTenure || totalPositives < MIN_POSITIVE_ACTIONS) {
+    const meetsGate = daysSinceFirst >= MIN_DAYS_SINCE_INSTALL || totalPositives >= MIN_POSITIVE_ACTIONS;
+    if (!meetsGate || totalPositives < 1) {
       return;
     }
     if (this.lastPromptAt > 0 && (now - this.lastPromptAt) < COOLDOWN_MS) {

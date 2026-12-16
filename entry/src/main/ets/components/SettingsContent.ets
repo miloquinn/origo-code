@@ -2,8 +2,7 @@
  * 设置页面
  * 包含字体大小调整、语言切换、版本信息、反馈入口
  */
-import { router, TextModifier } from '@kit.ArkUI';
-import { HdsListItemCard, SuffixArrow, SuffixText } from '@kit.UIDesignKit';
+import { router } from '@kit.ArkUI';
 import { bundleManager, common, Want } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { ThemeService, Theme } from '../services/ThemeService';
@@ -20,6 +19,7 @@ import {
   SUPPORT_EMAIL,
   openExternalUrl
 } from '../common/AppLinks';
+import { DEVELOPER_APPS, DeveloperAppItem, openDeveloperAppInStore } from '../common/DeveloperApps';
 import { RatingPromptManager } from '../services/RatingPromptManager';
 import pasteboard from '@ohos.pasteboard';
 
@@ -216,6 +216,8 @@ export struct SettingsContent {
       ListItem() { this.buildEditorSection() }
       ListItem() { this.buildNavigationSection() }
       ListItem() { this.buildLanguageSection() }
+      ListItem() { this.buildRateBannerSection() }
+      ListItem() { this.buildDeveloperAppsSection() }
       ListItem() { this.buildAboutSection() }
       ListItem() { this.buildFeedbackSection() }
     }
@@ -410,7 +412,8 @@ export struct SettingsContent {
       .width('100%')
       .backgroundColor(this.currentTheme.colors.surface)
       .borderRadius(12)
-      .padding(4)
+      .clip(true)
+      .padding({ top: 4, bottom: 4 })
     }
     .width('100%')
     .alignItems(HorizontalAlign.Start)
@@ -418,22 +421,117 @@ export struct SettingsContent {
 
   @Builder
   navigationItem(label: ResourceStr, url: string) {
-    if (NativeUIService.hasListItemCards()) {
-      HdsListItemCard({
-        textItem: { primaryText: { text: label, modifier: new TextModifier().fontColor(this.currentTheme.colors.text) } },
-        suffixItem: new SuffixArrow({ color: this.currentTheme.colors.textSecondary }),
-        cardBackgroundColor: this.currentTheme.colors.surface, cardBorderRadius: 0,
-        onClick: () => { router.pushUrl({ url: url }); }
-      }).width('100%')
-    } else {
-      Button({ type: ButtonType.Normal }) {
-        Row() {
-          Text(label).fontSize(16).fontColor(this.currentTheme.colors.text).layoutWeight(1)
-          Text('›').fontSize(18).fontColor(this.currentTheme.colors.textSecondary)
-        }.width('100%')
-      }.width('100%').height(52).padding(12).backgroundColor(Color.Transparent)
-        .onClick(() => { router.pushUrl({ url: url }); })
+    Row() {
+      Text(label).fontSize(16).fontColor(this.currentTheme.colors.text).layoutWeight(1)
+      SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(16).fontColor([this.currentTheme.colors.textSecondary])
     }
+    .width('100%').height(52).padding({ left: 16, right: 16 })
+    .onClick(() => { router.pushUrl({ url: url }); })
+  }
+
+  @Builder
+  buildRateBannerSection() {
+    Row({ space: 12 }) {
+      Column({ space: 3 }) {
+        Text('喜欢「元代码」吗？')
+          .fontSize(15)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(this.currentTheme.colors.text)
+        Text('你的五星好评是我持续开源维护的动力')
+          .fontSize(12.5)
+          .fontColor(this.currentTheme.colors.textSecondary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1)
+
+      Button('去好评')
+        .height(34)
+        .padding({ left: 16, right: 16 })
+        .borderRadius(17)
+        .backgroundColor(this.currentTheme.colors.primary)
+        .fontColor('#FFFFFF')
+        .fontSize(13)
+        .fontWeight(FontWeight.Medium)
+        .onClick(() => {
+          RatingPromptManager.shared.openManually();
+        })
+    }
+    .width('100%')
+    .padding({ left: 16, right: 14, top: 14, bottom: 14 })
+    .borderRadius(16)
+    .linearGradient({
+      angle: 135,
+      colors: [
+        ['#22F5A623', 0.0],
+        ['#144F46E5', 1.0]
+      ]
+    })
+    .border({ width: 0.5, color: '#33F5A623' })
+    .alignItems(VerticalAlign.Center)
+  }
+
+  @Builder
+  buildDeveloperAppsSection() {
+    Column() {
+      Text('开发者的更多鸿蒙作品')
+        .fontSize(13)
+        .fontColor(this.currentTheme.colors.textSecondary)
+        .width('100%')
+        .padding({ left: 4, bottom: 8 })
+
+      Column() {
+        ForEach(DEVELOPER_APPS, (app: DeveloperAppItem, idx: number) => {
+          Column() {
+            if (idx > 0) {
+              Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
+            }
+            Row({ space: 12 }) {
+              Image(app.icon)
+                .width(44)
+                .height(44)
+                .borderRadius(11)
+                .objectFit(ImageFit.Cover)
+
+              Column({ space: 2 }) {
+                Text(app.name)
+                  .fontSize(15)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.currentTheme.colors.text)
+                Text(app.desc)
+                  .fontSize(12.5)
+                  .fontColor(this.currentTheme.colors.textSecondary)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+              }
+              .alignItems(HorizontalAlign.Start)
+              .layoutWeight(1)
+
+              Text('查看')
+                .fontSize(13)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.currentTheme.colors.primary)
+                .padding({ left: 14, right: 14, top: 6, bottom: 6 })
+                .borderRadius(15)
+                .backgroundColor(this.currentTheme.colors.background)
+            }
+            .width('100%')
+            .padding({ left: 12, right: 12, top: 12, bottom: 12 })
+            .alignItems(VerticalAlign.Center)
+            .onClick(() => {
+              openDeveloperAppInStore(this.context, this.getUIContext(), app);
+            })
+          }
+        }, (app: DeveloperAppItem) => app.bundleName)
+      }
+      .width('100%')
+      .backgroundColor(this.currentTheme.colors.surface)
+      .borderRadius(12)
+      .padding(4)
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start)
   }
 
   @Builder
@@ -530,19 +628,11 @@ export struct SettingsContent {
 
   @Builder
   buildItem(label: ResourceStr, value: ResourceStr | string, showArrow: boolean) {
-    if (NativeUIService.hasListItemCards()) {
-      HdsListItemCard({
-        textItem: { primaryText: { text: label, modifier: new TextModifier().fontColor(this.currentTheme.colors.text) } },
-        suffixItem: new SuffixText({ text: value, modifier: new TextModifier().fontColor(this.currentTheme.colors.textSecondary) }),
-        cardBackgroundColor: this.currentTheme.colors.surface, cardBorderRadius: 0
-      }).width('100%')
-    } else {
-      Row() {
-        Text(label).fontSize(16).fontColor(this.currentTheme.colors.text)
-        Blank()
-        Text(value + (showArrow ? ' >' : '')).fontSize(14).fontColor(this.currentTheme.colors.textSecondary)
-      }.width('100%').height(52).padding({ left: 12, right: 12 })
-    }
+    Row() {
+      Text(label).fontSize(16).fontColor(this.currentTheme.colors.text)
+      Blank()
+      Text(value + (showArrow ? ' >' : '')).fontSize(14).fontColor(this.currentTheme.colors.textSecondary)
+    }.width('100%').height(52).padding({ left: 12, right: 12 })
   }
 
   @Builder

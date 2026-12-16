@@ -6,7 +6,7 @@ import { NativeScrollPage } from '../components/NativePage';
 import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import pasteboard from '@ohos.pasteboard';
-import { ThemeService, Theme } from '../services/ThemeService';
+import { ThemeService, Theme, withAlpha } from '../services/ThemeService';
 import {
   GITHUB_REPO_URL,
   GITHUB_REPO_LABEL,
@@ -85,13 +85,6 @@ struct Help {
       .padding(12)
       .backgroundColor(this.currentTheme.colors.surface)
       .borderRadius(16)
-      .border({ width: 1, color: `${this.currentTheme.colors.border}60` })
-      .shadow({
-        radius: 16,
-        color: `${this.currentTheme.colors.primary}15`,
-        offsetX: 0,
-        offsetY: 4
-      })
     }
     .width('100%')
   }
@@ -101,10 +94,11 @@ struct Help {
     Column() {
       this.buildSectionTitle($r('app.string.help_shortcuts'))
       Column({ space: 8 }) {
-        // 设备限制提示 - 液态玻璃
+        // 设备限制提示
         Row({ space: 8 }) {
-          Text('⚠️')
-            .fontSize(14)
+          SymbolGlyph($r('sys.symbol.info_circle'))
+            .fontSize(15)
+            .fontColor([this.currentTheme.colors.primary])
           Text('快捷键仅支持电脑端或连接外接键盘的平板设备')
             .fontSize(12)
             .fontColor(this.currentTheme.colors.textSecondary)
@@ -112,9 +106,8 @@ struct Help {
         }
         .width('100%')
         .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-        .backgroundColor(`${this.currentTheme.colors.primary}25`)
+        .backgroundColor(withAlpha(this.currentTheme.colors.primary, '14'))
         .borderRadius(10)
-        .border({ width: 1, color: `${this.currentTheme.colors.primary}40` })
 
         this.buildKeyRow('Ctrl + S', $r('app.string.help_shortcut_save'))
         this.buildKeyRow('Ctrl + F', $r('app.string.help_shortcut_search'))
@@ -124,13 +117,6 @@ struct Help {
       .padding(12)
       .backgroundColor(this.currentTheme.colors.surface)
       .borderRadius(16)
-      .border({ width: 1, color: `${this.currentTheme.colors.border}60` })
-      .shadow({
-        radius: 16,
-        color: `${this.currentTheme.colors.primary}15`,
-        offsetX: 0,
-        offsetY: 4
-      })
     }
     .width('100%')
   }
@@ -153,13 +139,6 @@ struct Help {
       .padding(12)
       .backgroundColor(this.currentTheme.colors.surface)
       .borderRadius(16)
-      .border({ width: 1, color: `${this.currentTheme.colors.border}60` })
-      .shadow({
-        radius: 16,
-        color: `${this.currentTheme.colors.primary}15`,
-        offsetX: 0,
-        offsetY: 4
-      })
     }
     .width('100%')
   }
@@ -177,13 +156,6 @@ struct Help {
       .padding(12)
       .backgroundColor(this.currentTheme.colors.surface)
       .borderRadius(16)
-      .border({ width: 1, color: `${this.currentTheme.colors.border}60` })
-      .shadow({
-        radius: 16,
-        color: `${this.currentTheme.colors.primary}15`,
-        offsetX: 0,
-        offsetY: 4
-      })
     }
     .width('100%')
   }
@@ -235,7 +207,6 @@ struct Help {
       .padding(14)
       .backgroundColor(this.currentTheme.colors.surface)
       .borderRadius(16)
-      .border({ width: 1, color: `${this.currentTheme.colors.border}60` })
     }
     .width('100%')
   }

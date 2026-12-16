@@ -572,7 +572,7 @@ struct Plugins {
                 .onClick(() => { this.marketCategory = cat; })
             }, (cat: string) => cat)
           }
-        }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).layoutWeight(1)
+        }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).align(Alignment.Start).layoutWeight(1)
 
         this.refreshMarketTrailing()
       }.width('100%').alignItems(VerticalAlign.Center)

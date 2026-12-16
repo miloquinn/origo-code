@@ -46,6 +46,11 @@ export interface Theme {
   syntax: SyntaxColors;
 }
 
+/** 给 #RRGGBB 主题色加透明度；ArkUI 的八位色值是 #AARRGGBB，透明度必须放在前面 */
+export function withAlpha(color: string, alpha: string): string {
+  return /^#[0-9A-Fa-f]{6}$/.test(color) ? `#${alpha}${color.substring(1)}` : color;
+}
+
 export class ThemeService {
   private static instance: ThemeService | null = null;
   private currentTheme: Theme;

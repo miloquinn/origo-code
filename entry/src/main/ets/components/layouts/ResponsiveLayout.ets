@@ -88,6 +88,7 @@ export interface EditorCallbacks {
   onNewFolder: () => void;
   onCreateFileInDir: (dirPath: string) => void;
   onCreateFolderInDir: (dirPath: string) => void;
+  onQuickStartDemo?: (lang: string) => void;
   onRenameFile: (file: FileItem) => void;
   onDeleteFile: (file: FileItem) => void;
 

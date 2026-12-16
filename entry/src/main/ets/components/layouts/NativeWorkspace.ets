@@ -400,13 +400,66 @@ export struct NativeWorkspace {
       List({ space: 6, scroller: this.filesScroller }) {
         ListItem() {
           Column({ space: 10 }) {
-            Text(this.state.workspacePath || '应用内文件').fontSize(12)
+            Text(this.workspaceName()).fontSize(12)
               .fontColor(this.state.currentTheme.colors.textSecondary).maxLines(2).width('100%')
             Search({ value: this.fileQuery, placeholder: '搜索文件名' }).height(40)
               .fontColor(this.state.currentTheme.colors.text).placeholderColor(this.state.currentTheme.colors.textSecondary)
               .backgroundColor(this.state.currentTheme.colors.surface)
               .onChange((value: string) => { this.fileQuery = value; })
           }.width('100%').padding({ bottom: 6 })
+        }
+        ListItem() {
+          Column({ space: 8 }) {
+            Text('一键试跑 · 本机离线运行时')
+              .fontSize(12)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.state.currentTheme.colors.textSecondary)
+              .width('100%')
+
+            Row({ space: 8 }) {
+              Button('Python')
+                .layoutWeight(1)
+                .height(36)
+                .fontSize(13)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.state.currentTheme.colors.primary)
+                .backgroundColor(this.state.currentTheme.colors.surface)
+                .borderRadius(12)
+                .onClick(() => {
+                  this.callbacks.onQuickStartDemo?.('python');
+                  this.selectSection(0);
+                })
+
+              Button('TypeScript')
+                .layoutWeight(1)
+                .height(36)
+                .fontSize(13)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.state.currentTheme.colors.primary)
+                .backgroundColor(this.state.currentTheme.colors.surface)
+                .borderRadius(12)
+                .onClick(() => {
+                  this.callbacks.onQuickStartDemo?.('typescript');
+                  this.selectSection(0);
+                })
+
+              Button('SQLite')
+                .layoutWeight(1)
+                .height(36)
+                .fontSize(13)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(this.state.currentTheme.colors.primary)
+                .backgroundColor(this.state.currentTheme.colors.surface)
+                .borderRadius(12)
+                .onClick(() => {
+                  this.callbacks.onQuickStartDemo?.('sql');
+                  this.selectSection(0);
+                })
+            }
+            .width('100%')
+          }
+          .width('100%')
+          .padding({ top: 4, bottom: 8 })
         }
         if (this.treeRows().length === 0) {
           ListItem() {
@@ -422,16 +475,26 @@ export struct NativeWorkspace {
           ForEach(this.treeRows(), (row: WorkspaceTreeRow) => {
             ListItem() {
               Row({ space: 10 }) {
-                Text(row.file.isDirectory ? (row.expanded ? '▾ 目录' : '▸ 目录') :
-                  (row.file.name.split('.').pop() || '文件').toUpperCase())
-                  .fontSize(10).fontColor(this.state.currentTheme.colors.primary).width(42).maxLines(1)
+                if (row.file.isDirectory) {
+                  Row() {
+                    SymbolGlyph(row.expanded ? $r('sys.symbol.chevron_down') : $r('sys.symbol.chevron_right'))
+                      .fontSize(14).fontColor([this.state.currentTheme.colors.primary])
+                  }.width(42)
+                } else {
+                  Text((row.file.name.split('.').pop() || '文件').toUpperCase())
+                    .fontSize(10).fontColor(this.state.currentTheme.colors.primary).width(42).maxLines(1)
+                }
                 Column({ space: 4 }) {
                   Text(row.file.name).fontSize(15).fontColor(this.state.currentTheme.colors.text).maxLines(1).width('100%')
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
-                  Text(row.file.path).fontSize(11).fontColor(this.state.currentTheme.colors.textSecondary)
-                    .maxLines(1).width('100%').textOverflow({ overflow: TextOverflow.Ellipsis })
+                  if (row.depth === 0 && this.relativeFolder(row.file.path).length > 0) {
+                    Text(this.relativeFolder(row.file.path)).fontSize(11)
+                      .fontColor(this.state.currentTheme.colors.textSecondary)
+                      .maxLines(1).width('100%').textOverflow({ overflow: TextOverflow.Ellipsis })
+                  }
                 }.layoutWeight(1).alignItems(HorizontalAlign.Start)
               }.width('100%').padding({ left: 12 + row.depth * 16, right: 12, top: 10, bottom: 10 }).borderRadius(12)
+              .constraintSize({ minHeight: 48 })
               .backgroundColor(row.file.path === this.state.filePath ? this.state.currentTheme.colors.surface : Color.Transparent)
             }
             .onClick(() => {
@@ -746,6 +809,30 @@ export struct NativeWorkspace {
         onTimeoutChange: (value: string) => this.callbacks.onRunTimeoutChange(value)
       })
     }.width('100%').padding(16)
+  }
+
+  /** 应用沙箱路径对用户没有意义，只展示工作区名称 */
+  private workspaceName(): string {
+    const path = this.state.workspacePath.replace(/\/+$/, '');
+    if (!path.startsWith('/') && !path.startsWith('file:') || path.endsWith('/files/codes')) {
+      return '应用内工作区';
+    }
+    const name = path.substring(path.lastIndexOf('/') + 1);
+    try {
+      return decodeURIComponent(name);
+    } catch (_) {
+      return name;
+    }
+  }
+
+  /** 文件所在子目录（相对工作区）；位于根目录时返回空串 */
+  private relativeFolder(path: string): string {
+    const root = this.state.workspacePath.replace(/\/+$/, '') + '/';
+    const folder = path.substring(0, path.lastIndexOf('/') + 1);
+    if (folder.startsWith(root)) {
+      return folder.substring(root.length).replace(/\/$/, '');
+    }
+    return '';
   }
 
   build() {

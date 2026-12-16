@@ -38,7 +38,7 @@ struct Index {
       Column({ space: 16 }) {
         this.feature('编写', '原生编辑、实时高亮与多文件标签')
         this.feature('管理', '打开工作区，随时查找和保存文件')
-        this.feature('运行', '配置输入与参数，在控制台查看结果')
+        this.feature('运行', '配置输入与参数，随时查看结果')
       }.width('100%').constraintSize({ maxWidth: 440 }).padding(20).borderRadius(20)
         .backgroundColor($r('sys.color.ohos_id_color_background'))
       Blank()

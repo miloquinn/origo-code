@@ -26,10 +26,6 @@ export class NativeUIService {
 
   static hasComponentSafeArea(): boolean { return deviceInfo.sdkApiVersion >= 20; }
 
-  static hasListItemCards(): boolean {
-    return deviceInfo.sdkApiVersion >= 20 && canIUse('SystemCapability.UIDesign.HDSComponent.Full');
-  }
-
   static materialType(): hdsMaterial.MaterialType {
     if (deviceInfo.sdkApiVersion < 23) {
       return hdsMaterial.MaterialType.NONE;

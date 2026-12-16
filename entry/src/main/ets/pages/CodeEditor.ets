@@ -1021,6 +1021,9 @@ struct CodeEditor {
       onCreateFolderInDir: (dirPath: string): void => {
         this.createInternalFolder(dirPath);
       },
+      onQuickStartDemo: (lang: string): void => {
+        this.openQuickStartDemo(lang);
+      },
       onRenameFile: (file: FileItem): void => {
         this.renameInternalFile(file);
       },
@@ -2195,6 +2198,39 @@ struct CodeEditor {
       this.targetDirForNewEntry = '';
       this.showToast('创建文件失败');
       console.error('创建文件失败:', JSON.stringify(e));
+    }
+  }
+
+  private openQuickStartDemo(lang: string): void {
+    let fileName = 'demo_python.py';
+    let code = '# Python 3.12 本机离线运行示例\ndef fib(n):\n    return n if n <= 1 else fib(n - 1) + fib(n - 2)\n\nprint("Origo Code:", [fib(i) for i in range(8)])\n';
+    if (lang === 'typescript') {
+      fileName = 'demo_ts.ts';
+      code = '// TypeScript 5.9 本机离线运行示例\ninterface AppInfo { name: string; offline: boolean; }\nconst app: AppInfo = { name: "元代码 Origo Code", offline: true };\nconsole.log(`Hello from ${app.name} (offline=${app.offline})`);\n';
+    } else if (lang === 'sql') {
+      fileName = 'demo_sqlite.sql';
+      code = '-- SQLite 3.54 内存数据库离线示例\nCREATE TABLE apps (name TEXT, category TEXT);\nINSERT INTO apps VALUES ("元来", "工具箱"), ("元契", "2FA"), ("元代码", "编辑器");\nSELECT * FROM apps;\n';
+    }
+    try {
+      const targetDir = this.fileManager.getCodesDir();
+      const filePath = this.fileManager.createFileInDir(targetDir, fileName, code);
+      this.loadInternalFiles();
+      const file: FileItem = {
+        name: fileName,
+        path: filePath,
+        isDirectory: false,
+        size: code.length,
+        modifiedTime: Date.now()
+      };
+      this.openInternalFile(file);
+      this.runLanguage = 'auto';
+      this.showToast(`正在本机离线试跑 ${fileName}...`);
+      setTimeout(() => {
+        this.runCode();
+      }, 120);
+    } catch (e) {
+      this.showToast('打开示例失败');
+      console.error('打开试跑示例失败:', JSON.stringify(e));
     }
   }
 

@@ -84,10 +84,18 @@ struct RecentProjects {
     }
   }
 
+  /** 应用沙箱内的文件只显示相对工作区的位置，不暴露系统内部路径 */
+  private displayPath(path: string): string {
+    const marker = '/files/codes/';
+    const index = path.indexOf(marker);
+    return index >= 0 ? `应用内工作区/${path.substring(index + marker.length)}` : path;
+  }
+
   private formatTime(timestamp: number): string {
     try {
       const date = new Date(timestamp);
-      return `${date.toLocaleDateString()} ${date.toLocaleTimeString()}`;
+      const pad = (value: number): string => value.toString().padStart(2, '0');
+      return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}`;
     } catch (e) {
       return '';
     }
@@ -117,7 +125,7 @@ struct RecentProjects {
           ForEach(this.recentFiles, (file: RecentFile) => {
             Column({ space: 6 }) {
               Text(file.name).fontSize(16).fontColor(this.currentTheme.colors.text)
-              Text(file.path).fontSize(12).fontColor(this.currentTheme.colors.textSecondary)
+              Text(this.displayPath(file.path)).fontSize(12).fontColor(this.currentTheme.colors.textSecondary)
               Text(this.formatTime(file.lastOpened)).fontSize(11).fontColor(this.currentTheme.colors.textSecondary)
             }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
               .backgroundColor(this.currentTheme.colors.surface).borderRadius(16)

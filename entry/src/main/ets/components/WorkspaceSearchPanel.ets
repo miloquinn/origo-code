@@ -2,7 +2,7 @@
  * 工作区搜索面板
  * 支持跨文件文本检索并快速打开结果
  */
-import { Theme, ThemeService } from '../services/ThemeService';
+import { Theme, ThemeService, withAlpha } from '../services/ThemeService';
 import { WorkspaceSearchResult } from '../models/WorkspaceSearchModel';
 
 @Component
@@ -38,7 +38,7 @@ export struct WorkspaceSearchPanel {
           .fontColor(this.theme.colors.textSecondary)
           .backgroundColor(this.theme.editor.background)
           .borderRadius(8)
-          .border({ width: 1, color: `${this.theme.colors.border}A0` })
+          .border({ width: 1, color: withAlpha(this.theme.colors.border, 'A0') })
           .onClick(() => {
             this.onClose?.();
           })
@@ -116,7 +116,7 @@ export struct WorkspaceSearchPanel {
     .width('100%')
     .padding(12)
     .backgroundColor(this.theme.colors.surface)
-    .border({ width: 1, color: `${this.theme.colors.border}CC` })
+    .border({ width: 1, color: withAlpha(this.theme.colors.border, 'CC') })
     .borderRadius(14)
     .shadow({
       radius: 10,
@@ -157,7 +157,7 @@ export struct WorkspaceSearchPanel {
     .padding({ left: 10, right: 10, top: 8, bottom: 8 })
     .backgroundColor(this.theme.editor.background)
     .borderRadius(10)
-    .border({ width: 1, color: `${this.theme.colors.border}88` })
+    .border({ width: 1, color: withAlpha(this.theme.colors.border, '88') })
     .onClick(() => {
       this.onResultClick?.(item);
     })

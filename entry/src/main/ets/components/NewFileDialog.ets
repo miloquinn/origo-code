@@ -35,7 +35,7 @@ export struct NewFileDialog {
       
       // 输入框
       Column({ space: 8 }) {
-        Text('文件名')
+        Text(this.titleText.includes('文件夹') ? '文件夹名' : '文件名')
           .fontSize(14)
           .fontColor(this.secondaryTextColor)
           .width('100%')
