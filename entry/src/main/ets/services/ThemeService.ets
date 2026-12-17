@@ -242,7 +242,7 @@ export class ThemeService {
         primary: '#F92672',
         secondary: '#66D9EF',
         text: '#F8F8F2',
-        textSecondary: '#E6DB74',
+        textSecondary: '#A6A69B',
         border: '#49483E',
         error: '#F92672',
         success: '#A6E22E',
@@ -275,7 +275,7 @@ export class ThemeService {
       colors: {
         background: '#282A36',
         surface: '#343746',
-        primary: '#BD93F9',
+        primary: '#7C4DFF',
         secondary: '#FF79C6',
         text: '#F8F8F2',
         textSecondary: '#BFBFBF',

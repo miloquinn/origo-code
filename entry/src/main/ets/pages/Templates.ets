@@ -2,7 +2,7 @@
  * 模板库页 - 液态玻璃设计
  * 浏览与插入代码模板（离线）
  */
-import { NativeScrollPage } from '../components/NativePage';
+import { NativeScrollPage, nativeBottomInset } from '../components/NativePage';
 import { router } from '@kit.ArkUI';
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
@@ -96,7 +96,8 @@ struct Templates {
             content: () => { this.templatesContent(); } })
         }.width('100%').height('100%')
           .bindSheet($$this.previewVisible, this.previewContent, {
-            title: { title: '模板预览' }, height: SheetSize.LARGE
+            title: { title: '模板预览' }, height: SheetSize.LARGE,
+            backgroundColor: this.currentTheme.colors.background
           })
       }
     }.width('100%').height('100%')
@@ -137,9 +138,15 @@ struct Templates {
             .fontColor(this.currentTheme.editor.text).width('100%').padding(16)
         }.layoutWeight(1).width('100%').borderRadius(16).backgroundColor(this.currentTheme.editor.background)
         Button($r('app.string.templates_insert')).width('100%').height(48)
+          .backgroundColor(this.currentTheme.colors.primary).fontColor('#FFFFFF')
           .onClick(() => { this.previewVisible = false; this.insertTemplateToEditor(); })
       }
-    }.width('100%').height('100%').padding(24).alignItems(HorizontalAlign.Start)
+    }.width('100%').height('100%').padding({
+      left: 24,
+      right: 24,
+      top: 16,
+      bottom: 24 + nativeBottomInset(this.getUIContext(), this.bottomRectHeight)
+    }).alignItems(HorizontalAlign.Start)
       .backgroundColor(this.currentTheme.colors.background)
   }
 }

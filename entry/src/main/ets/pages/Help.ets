@@ -7,6 +7,7 @@ import { router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import pasteboard from '@ohos.pasteboard';
 import { ThemeService, Theme, withAlpha } from '../services/ThemeService';
+import { neutralPillBackground } from '../components/NativeUIPrimitives';
 import {
   GITHUB_REPO_URL,
   GITHUB_REPO_LABEL,
@@ -174,10 +175,13 @@ struct Help {
           .fontWeight(FontWeight.Medium)
           .fontColor(this.currentTheme.colors.primary)
           .width('100%')
-        Row({ space: 10 }) {
+        Flex({ wrap: FlexWrap.Wrap }) {
           Button('访问官网')
             .height(36)
             .fontSize(13)
+            .fontColor('#FFFFFF')
+            .backgroundColor(this.currentTheme.colors.primary)
+            .margin({ right: 8, bottom: 8 })
             .onClick(() => {
               const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
               openExternalUrl(ctx, OFFICIAL_SITE_URL).then((ok: boolean) => {
@@ -188,7 +192,8 @@ struct Help {
             .height(36)
             .fontSize(13)
             .fontColor(this.currentTheme.colors.text)
-            .backgroundColor(this.currentTheme.colors.background)
+            .backgroundColor(neutralPillBackground(this.currentTheme))
+            .margin({ right: 8, bottom: 8 })
             .onClick(() => {
               const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
               openExternalUrl(ctx, GITHUB_REPO_URL).then((ok: boolean) => {
@@ -199,7 +204,8 @@ struct Help {
             .height(36)
             .fontSize(13)
             .fontColor(this.currentTheme.colors.text)
-            .backgroundColor(this.currentTheme.colors.background)
+            .backgroundColor(neutralPillBackground(this.currentTheme))
+            .margin({ right: 8, bottom: 8 })
             .onClick(() => { this.copyRepoUrl(); })
         }.width('100%')
       }

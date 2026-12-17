@@ -2,7 +2,8 @@ import { common } from '@kit.AbilityKit';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { curves } from '@kit.ArkUI';
 import { SUPPORT_EMAIL } from '../common/AppLinks';
-import { Theme, ThemeService } from '../services/ThemeService';
+import { Theme, ThemeService, withAlpha } from '../services/ThemeService';
+import { neutralPillBackground } from './NativeUIPrimitives';
 import {
   RatingPromptManager,
   RATING_PROMPT_COPY_INDEX_KEY
@@ -151,130 +152,134 @@ export struct RatingPromptOverlay {
           })
           .hitTestBehavior(HitTestMode.None)
 
-        Column({ space: 16 }) {
-          Row({ space: 14 }) {
-            Image($r('app.media.startIcon'))
-              .width(54)
-              .height(54)
-              .borderRadius(14)
-              .objectFit(ImageFit.Cover)
-              .shadow({
-                radius: 14,
-                color: '#22000000',
-                offsetX: 0,
-                offsetY: 4
-              })
-
-            Column({ space: 4 }) {
-              Text(this.headerTitle())
-                .fontSize(18)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(this.theme.colors.text)
-                .maxLines(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis })
-
-              Text(this.headerSubtitle())
-                .fontSize(12.5)
-                .fontColor(this.theme.colors.textSecondary)
-                .maxLines(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis })
-            }
-            .alignItems(HorizontalAlign.Start)
-            .layoutWeight(1)
-          }
-          .width('100%')
-          .alignItems(VerticalAlign.Center)
-
-          Row({ space: 10 }) {
-            ForEach(STAR_VALUES, (val: number, idx: number) => {
-              Stack({ alignContent: Alignment.Center }) {
-                SymbolGlyph($r('sys.symbol.star_fill'))
-                  .fontSize(30)
-                  .fontColor([val <= this.selectedStars && val <= this.litCount ? '#F5A623' : '#268E95A0'])
-                  .scale({ x: this.starScales[idx], y: this.starScales[idx] })
-              }
-              .width(40)
-              .height(40)
-              .onClick(() => this.pickStar(val))
-            }, (val: number) => `star_${val}`)
-          }
-          .width('100%')
-          .padding({ top: 10, bottom: 10 })
-          .borderRadius(16)
-          .backgroundColor(this.theme.colors.background)
-          .justifyContent(FlexAlign.Center)
-
-          Text(this.bodyCopy())
-            .fontSize(13.5)
-            .lineHeight(22)
-            .fontColor(this.theme.colors.textSecondary)
-            .width('100%')
-
-          Column({ space: 12 }) {
-            if (this.isHighRating()) {
-              Button('去应用市场好评')
-                .width('100%')
-                .height(46)
-                .borderRadius(23)
-                .backgroundColor(this.theme.colors.primary)
-                .fontColor('#FFFFFF')
-                .fontSize(15)
-                .fontWeight(FontWeight.Medium)
+        Scroll() {
+          Column({ space: 16 }) {
+            Row({ space: 14 }) {
+              Image($r('app.media.startIcon'))
+                .width(54)
+                .height(54)
+                .borderRadius(14)
+                .objectFit(ImageFit.Cover)
                 .shadow({
-                  radius: 16,
-                  color: '#330A59F7',
+                  radius: 14,
+                  color: '#22000000',
                   offsetX: 0,
-                  offsetY: 6
+                  offsetY: 4
                 })
-                .onClick(() => {
-                  const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext | undefined;
-                  void RatingPromptManager.shared.openStoreReview(ctx, this.getUIContext());
-                })
-            } else {
-              Button('复制开发者邮箱反馈建议')
-                .width('100%')
-                .height(46)
-                .borderRadius(23)
-                .backgroundColor(this.theme.colors.background)
-                .fontColor(this.theme.colors.text)
-                .fontSize(15)
-                .fontWeight(FontWeight.Medium)
-                .onClick(() => this.copyFeedbackEmail())
+
+              Column({ space: 4 }) {
+                Text(this.headerTitle())
+                  .fontSize(18)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.theme.colors.text)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+
+                Text(this.headerSubtitle())
+                  .fontSize(12.5)
+                  .fontColor(this.theme.colors.textSecondary)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+              }
+              .alignItems(HorizontalAlign.Start)
+              .layoutWeight(1)
             }
-
-            Row({ space: 20 }) {
-              Text('下次再说')
-                .fontSize(13)
-                .fontColor(this.theme.colors.textSecondary)
-                .padding({ left: 8, right: 8, top: 4, bottom: 4 })
-                .onClick(() => {
-                  RatingPromptManager.shared.dismissForLater();
-                })
-
-              Divider()
-                .vertical(true)
-                .height(11)
-                .color(this.theme.colors.border)
-
-              Text('不再提示')
-                .fontSize(13)
-                .fontColor(this.theme.colors.textSecondary)
-                .opacity(0.68)
-                .padding({ left: 8, right: 8, top: 4, bottom: 4 })
-                .onClick(() => {
-                  RatingPromptManager.shared.silencePermanently();
-                })
-            }
-            .justifyContent(FlexAlign.Center)
+            .width('100%')
             .alignItems(VerticalAlign.Center)
+
+            Row({ space: 10 }) {
+              ForEach(STAR_VALUES, (val: number, idx: number) => {
+                Stack({ alignContent: Alignment.Center }) {
+                  SymbolGlyph($r('sys.symbol.star_fill'))
+                    .fontSize(30)
+                    .fontColor([val <= this.selectedStars && val <= this.litCount ? '#F5A623' : withAlpha(this.theme.colors.textSecondary, '4D')])
+                    .scale({ x: this.starScales[idx], y: this.starScales[idx] })
+                }
+                .width(40)
+                .height(40)
+                .onClick(() => this.pickStar(val))
+              }, (val: number) => `star_${val}`)
+            }
+            .width('100%')
+            .padding({ top: 10, bottom: 10 })
+            .borderRadius(16)
+            .backgroundColor(this.theme.colors.background)
+            .justifyContent(FlexAlign.Center)
+
+            Text(this.bodyCopy())
+              .fontSize(13.5)
+              .lineHeight(22)
+              .fontColor(this.theme.colors.textSecondary)
+              .width('100%')
+
+            Column({ space: 12 }) {
+              if (this.isHighRating()) {
+                Button('去应用市场好评')
+                  .width('100%')
+                  .height(46)
+                  .borderRadius(23)
+                  .backgroundColor(this.theme.colors.primary)
+                  .fontColor('#FFFFFF')
+                  .fontSize(15)
+                  .fontWeight(FontWeight.Medium)
+                  .shadow({
+                    radius: 16,
+                    color: withAlpha(this.theme.colors.primary, '33'),
+                    offsetX: 0,
+                    offsetY: 6
+                  })
+                  .onClick(() => {
+                    const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext | undefined;
+                    void RatingPromptManager.shared.openStoreReview(ctx, this.getUIContext());
+                  })
+              } else {
+                Button('复制开发者邮箱反馈建议')
+                  .width('100%')
+                  .height(46)
+                  .borderRadius(23)
+                  .backgroundColor(neutralPillBackground(this.theme))
+                  .fontColor(this.theme.colors.text)
+                  .fontSize(15)
+                  .fontWeight(FontWeight.Medium)
+                  .onClick(() => this.copyFeedbackEmail())
+              }
+
+              Row({ space: 20 }) {
+                Text('下次再说')
+                  .fontSize(13)
+                  .fontColor(this.theme.colors.textSecondary)
+                  .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+                  .onClick(() => {
+                    RatingPromptManager.shared.dismissForLater();
+                  })
+
+                Divider()
+                  .vertical(true)
+                  .height(11)
+                  .color(this.theme.colors.border)
+
+                Text('不再提示')
+                  .fontSize(13)
+                  .fontColor(this.theme.colors.textSecondary)
+                  .opacity(0.68)
+                  .padding({ left: 8, right: 8, top: 4, bottom: 4 })
+                  .onClick(() => {
+                    RatingPromptManager.shared.silencePermanently();
+                  })
+              }
+              .justifyContent(FlexAlign.Center)
+              .alignItems(VerticalAlign.Center)
+            }
+            .width('100%')
           }
           .width('100%')
+          .padding({ left: 22, right: 22, top: 22, bottom: 18 })
         }
         .width('100%')
-        .padding({ left: 22, right: 22, top: 22, bottom: 18 })
+        .scrollBar(BarState.Off)
       }
       .width('86%')
-      .constraintSize({ maxWidth: 368 })
+      .constraintSize({ maxWidth: 368, maxHeight: '86%' })
       .borderRadius(26)
       .clip(true)
       .backgroundColor(this.theme.colors.surface)

@@ -170,7 +170,7 @@
     },
     {
       "name": "help_tip_1",
-      "value": "Preview mode shows syntax highlighting"
+      "value": "Syntax highlighting updates live as you edit; Markdown files support preview from the More menu"
     },
     {
       "name": "help_tip_2",
@@ -342,7 +342,7 @@
     },
     {
       "name": "settings_feedback_action",
-      "value": "Send Email >"
+      "value": "Send Email"
     },
     {
       "name": "settings_rate",
@@ -350,7 +350,7 @@
     },
     {
       "name": "settings_rate_action",
-      "value": "Go to Store >"
+      "value": "Go to Store"
     },
     {
       "name": "btn_template",

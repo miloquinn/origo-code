@@ -4,6 +4,7 @@
  */
 import { NativePage, nativeTitleTopInset, nativeBottomInset } from '../components/NativePage';
 import { NativeFullViewport } from '../services/NativeUIService';
+import { Theme, ThemeService } from '../services/ThemeService';
 import { router } from '@kit.ArkUI';
 import { preferences } from '@kit.ArkData';
 import { common } from '@kit.AbilityKit';
@@ -20,14 +21,20 @@ import {
 struct Agreement {
   @State isAgreed: boolean = false;
   @State isLoading: boolean = true;
+  @State currentTheme: Theme = ThemeService.getInstance().getCurrentTheme();
   @StorageProp('topRectHeight') topRectHeight: number = 0;
   @StorageProp('bottomRectHeight') bottomRectHeight: number = 0;
 
   private context: common.UIAbilityContext | null = null;
   private dataPreferences: preferences.Preferences | null = null;
   private scroller: Scroller = new Scroller();
+  private removeThemeListener?: () => void;
 
   async aboutToAppear() {
+    this.removeThemeListener?.();
+    this.removeThemeListener = ThemeService.getInstance().onThemeChange((theme: Theme) => {
+      this.currentTheme = theme;
+    });
     this.context = this.getUIContext().getHostContext() as common.UIAbilityContext;
 
     try {
@@ -48,6 +55,11 @@ struct Agreement {
     this.isLoading = false;
   }
 
+  aboutToDisappear() {
+    this.removeThemeListener?.();
+    this.removeThemeListener = undefined;
+  }
+
   private async acceptAgreement() {
     try {
       if (this.dataPreferences) {
@@ -66,6 +78,7 @@ struct Agreement {
       NativePage({
         title: '用户协议与隐私政策',
         showBack: false,
+        theme: this.currentTheme,
         scrollControllers: () => [this.scroller],
         content: () => { this.agreementContent(); }
       })
@@ -74,16 +87,16 @@ struct Agreement {
 
   @Builder
   agreementContent() {
-    Stack({ alignContent: Alignment.Bottom }) {
+    Column() {
       if (this.isLoading) {
         Column() {
           LoadingProgress().width(40).height(40)
-        }.width('100%').height('100%').justifyContent(FlexAlign.Center)
+        }.width('100%').layoutWeight(1).justifyContent(FlexAlign.Center)
       } else {
         Scroll(this.scroller) {
           Column() {
             Text(this.getAgreementText()).fontSize(15).lineHeight(26)
-              .fontColor($r('sys.color.ohos_id_color_text_primary')).width('100%')
+              .fontColor(this.currentTheme.colors.text).width('100%')
           }
           .width('100%')
           .constraintSize({ maxWidth: 760 })
@@ -91,48 +104,54 @@ struct Agreement {
             left: 24,
             right: 24,
             top: 16 + nativeTitleTopInset(this.getUIContext(), this.topRectHeight),
-            bottom: 196 + nativeBottomInset(this.getUIContext(), this.bottomRectHeight)
+            bottom: 24
           })
         }
         .width('100%')
+        .layoutWeight(1)
         .align(Alignment.Top)
-        .attributeModifier(new NativeFullViewport())
         .scrollBar(BarState.Auto)
         .edgeEffect(EdgeEffect.Spring)
+
+        Divider().strokeWidth(0.5).color(this.currentTheme.colors.border)
 
         Column() {
           Column({ space: 12 }) {
             Row({ space: 16 }) {
               Text('查看完整用户协议')
                 .fontSize(13)
-                .fontColor($r('sys.color.ohos_id_color_emphasize'))
+                .fontColor(this.currentTheme.colors.primary)
                 .onClick(() => {
                   void openExternalUrl(this.context, USER_TERMS_URL);
                 })
               Text('·')
                 .fontSize(13)
-                .fontColor($r('sys.color.ohos_id_color_text_secondary'))
+                .fontColor(this.currentTheme.colors.textSecondary)
               Text('查看完整隐私政策')
                 .fontSize(13)
-                .fontColor($r('sys.color.ohos_id_color_emphasize'))
+                .fontColor(this.currentTheme.colors.primary)
                 .onClick(() => {
                   void openExternalUrl(this.context, PRIVACY_POLICY_URL);
                 })
             }.width('100%')
 
             Row({ space: 12 }) {
-              Checkbox().select(this.isAgreed).onChange((value: boolean) => { this.isAgreed = value; })
+              Checkbox().select(this.isAgreed)
+                .selectedColor(this.currentTheme.colors.primary)
+                .onChange((value: boolean) => { this.isAgreed = value; })
               Text('我已阅读并同意以上协议').fontSize(14)
-                .fontColor($r('sys.color.ohos_id_color_text_primary')).layoutWeight(1)
-            }.width('100%')
+                .fontColor(this.currentTheme.colors.text).layoutWeight(1)
+                .onClick(() => { this.isAgreed = !this.isAgreed; })
+            }.width('100%').alignItems(VerticalAlign.Center)
             Button('同意并继续').width('100%').height(48).enabled(this.isAgreed)
+              .backgroundColor(this.currentTheme.colors.primary).fontColor('#FFFFFF')
               .onClick(() => this.acceptAgreement())
             Text('不同意并退出')
               .width('100%')
               .height(36)
               .textAlign(TextAlign.Center)
               .fontSize(14)
-              .fontColor($r('sys.color.ohos_id_color_text_secondary'))
+              .fontColor(this.currentTheme.colors.textSecondary)
               .onClick(() => { void this.context?.terminateSelf(); })
           }
           .width('100%')
@@ -146,12 +165,12 @@ struct Agreement {
         }
         .width('100%')
         .alignItems(HorizontalAlign.Center)
-        .backgroundColor($r('sys.color.ohos_id_color_background'))
+        .backgroundColor(this.currentTheme.colors.background)
       }
     }
     .width('100%')
     .attributeModifier(new NativeFullViewport())
-    .backgroundColor($r('sys.color.ohos_id_color_background'))
+    .backgroundColor(this.currentTheme.colors.background)
   }
 
   private getAgreementText(): string {

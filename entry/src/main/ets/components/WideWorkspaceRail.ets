@@ -1,4 +1,4 @@
-import { Theme } from '../services/ThemeService';
+import { Theme, withAlpha } from '../services/ThemeService';
 import { NativePanelMaterial } from '../services/NativeUIService';
 
 @Component
@@ -25,7 +25,7 @@ export struct WideWorkspaceRail {
       }
     }
     .id(id).width(52).height(60).borderRadius(16)
-    .backgroundColor(this.isExpanded(id) ? this.theme.colors.surface : Color.Transparent)
+    .backgroundColor(this.isExpanded(id) ? withAlpha(this.theme.colors.primary, '1F') : Color.Transparent)
     .stateEffect(true).hoverEffect(HoverEffect.Auto)
     .accessibilityText(`${label}${this.isExpanded(id) ? '，已展开' : ''}`)
     .onClick(action)

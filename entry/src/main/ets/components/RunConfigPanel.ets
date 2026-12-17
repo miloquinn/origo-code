@@ -3,6 +3,7 @@
  * 用于配置执行语言、参数、stdin 和超时
  */
 import { Theme, ThemeService } from '../services/ThemeService';
+import { neutralPillBackground } from './NativeUIPrimitives';
 
 @Component
 export struct RunConfigPanel {
@@ -51,6 +52,9 @@ export struct RunConfigPanel {
         }))
           .selected(this.getLanguageOptions().indexOf(this.runLanguage))
           .value(this.getLanguageLabel(this.runLanguage))
+          .fontColor(this.theme.colors.primary)
+          .backgroundColor(neutralPillBackground(this.theme))
+          .borderRadius(12)
           .onSelect((index: number) => { this.onLanguageChange?.(this.getLanguageOptions()[index]); })
       }.width('100%')
       Row({ space: 12 }) {
@@ -59,12 +63,20 @@ export struct RunConfigPanel {
         Select(this.presetLabels.map((label: string): SelectOption => { return { value: label }; }))
           .selected(this.presets.indexOf(this.runPreset))
           .value(this.getPresetLabel())
+          .fontColor(this.theme.colors.primary)
+          .backgroundColor(neutralPillBackground(this.theme))
+          .borderRadius(12)
           .onSelect((index: number) => { this.onPresetChange?.(this.presets[index]); })
       }.width('100%')
       Column({ space: 8 }) {
         Text('运行参数').fontSize(13).fontColor(this.theme.colors.textSecondary)
         TextInput({ placeholder: '例如：-v "hello world"', text: this.runArgs })
-          .fontSize(14).fontColor(this.theme.colors.text).backgroundColor(this.theme.colors.surface)
+          .fontSize(14).fontColor(this.theme.colors.text)
+          .placeholderColor(this.theme.colors.textSecondary)
+          .caretColor(this.theme.colors.primary)
+          .backgroundColor(this.theme.colors.surface)
+          .border({ width: 0.5, color: this.theme.colors.border })
+          .borderRadius(10)
           .onChange((value: string) => { this.onArgsChange?.(value); })
       }.width('100%').alignItems(HorizontalAlign.Start)
       Row({ space: 12 }) {
@@ -72,7 +84,12 @@ export struct RunConfigPanel {
         Blank()
         TextInput({ text: this.timeoutText, placeholder: '15000' })
           .width(120).type(InputType.Number).fontSize(14)
-          .fontColor(this.theme.colors.text).backgroundColor(this.theme.colors.surface)
+          .fontColor(this.theme.colors.text)
+          .placeholderColor(this.theme.colors.textSecondary)
+          .caretColor(this.theme.colors.primary)
+          .backgroundColor(this.theme.colors.surface)
+          .border({ width: 0.5, color: this.theme.colors.border })
+          .borderRadius(10)
           .onChange((value: string) => { this.timeoutText = value; this.timeoutEdited = true; })
           .onBlur(() => this.commitTimeout())
           .onSubmit(() => this.commitTimeout())
@@ -81,7 +98,11 @@ export struct RunConfigPanel {
         Text('标准输入').fontSize(13).fontColor(this.theme.colors.textSecondary)
         TextArea({ text: this.runStdin, placeholder: 'stdin（可选）' })
           .width('100%').height(120).fontSize(14).fontColor(this.theme.colors.text)
+          .placeholderColor(this.theme.colors.textSecondary)
+          .caretColor(this.theme.colors.primary)
           .backgroundColor(this.theme.colors.surface)
+          .border({ width: 0.5, color: this.theme.colors.border })
+          .borderRadius(10)
           .onChange((value: string) => { this.onStdinChange?.(value); })
       }.width('100%').alignItems(HorizontalAlign.Start)
     }.width('100%').padding(8).alignItems(HorizontalAlign.Start)

@@ -170,7 +170,7 @@
     },
     {
       "name": "help_tip_1",
-      "value": "切换到预览模式可查看语法高亮"
+      "value": "编辑时实时显示语法高亮，Markdown 文件可在更多菜单中开启预览"
     },
     {
       "name": "help_tip_2",
@@ -342,7 +342,7 @@
     },
     {
       "name": "settings_feedback_action",
-      "value": "发送邮件 >"
+      "value": "发送邮件"
     },
     {
       "name": "settings_rate",
@@ -350,7 +350,7 @@
     },
     {
       "name": "settings_rate_action",
-      "value": "前往应用市场 >"
+      "value": "前往应用市场"
     },
     {
       "name": "btn_template",

@@ -139,6 +139,7 @@ struct CodeEditor {
   // 对话框控制器
   private newFileDialogController: CustomDialogController = new CustomDialogController({
     builder: NewFileDialog({
+      theme: this.currentTheme,
       bgColor: this.currentTheme.colors.surface,
       inputBgColor: this.currentTheme.colors.background,
       textColor: this.currentTheme.colors.text,
@@ -159,6 +160,7 @@ struct CodeEditor {
   
   private templateDialogController: CustomDialogController = new CustomDialogController({
     builder: TemplateDialog({
+      theme: this.currentTheme,
       bgColor: this.currentTheme.colors.surface,
       textColor: this.currentTheme.colors.text,
       primaryColor: this.currentTheme.colors.primary,
@@ -173,6 +175,7 @@ struct CodeEditor {
 
   private letterDialogController: CustomDialogController = new CustomDialogController({
     builder: LetterDialog({
+      theme: this.currentTheme,
       bgColor: this.currentTheme.colors.surface,
       textColor: this.currentTheme.colors.text,
       accentColor: this.currentTheme.colors.primary,
@@ -187,6 +190,7 @@ struct CodeEditor {
 
   private renameDialogController: CustomDialogController = new CustomDialogController({
     builder: NewFileDialog({
+      theme: this.currentTheme,
       bgColor: this.currentTheme.colors.surface,
       inputBgColor: this.currentTheme.colors.background,
       textColor: this.currentTheme.colors.text,
@@ -327,6 +331,7 @@ struct CodeEditor {
       if (!shown) {
         this.letterDialogController = new CustomDialogController({
           builder: LetterDialog({
+            theme: this.currentTheme,
             bgColor: this.currentTheme.colors.surface,
             textColor: this.currentTheme.colors.text,
             accentColor: this.currentTheme.colors.primary,
@@ -1093,7 +1098,11 @@ struct CodeEditor {
         this.saveRunConfigPreferences();
       },
       onToggleWorkspaceSearchPanel: (): void => {
-        this.showWorkspaceSearchPanel = !this.showWorkspaceSearchPanel;
+        const next = !this.showWorkspaceSearchPanel;
+        this.showWorkspaceSearchPanel = next;
+        if (next && this.showSearchBar) {
+          this.showSearchBar = false;
+        }
       },
       onWorkspaceSearchQueryChange: (value: string): void => {
         this.workspaceSearchQuery = value;
@@ -1111,7 +1120,11 @@ struct CodeEditor {
         this.getUIContext().animateTo({
           curve: nativeSpringCurve()
         }, () => {
-          this.showSearchBar = !this.showSearchBar;
+          const next = !this.showSearchBar;
+          this.showSearchBar = next;
+          if (next && this.showWorkspaceSearchPanel) {
+            this.showWorkspaceSearchPanel = false;
+          }
         });
       },
       onOpenTemplateDialog: (): void => {
@@ -1258,6 +1271,7 @@ struct CodeEditor {
           this.getUIContext().animateTo({
             curve: nativeSpringCurve()
           }, () => {
+            this.showWorkspaceSearchPanel = false;
             this.showSearchBar = true;
           });
           return;
@@ -1772,6 +1786,9 @@ struct CodeEditor {
         break;
       case 'workspace_search':
         this.showWorkspaceSearchPanel = !this.showWorkspaceSearchPanel;
+        if (this.showWorkspaceSearchPanel) {
+          this.showSearchBar = false;
+        }
         break;
       case 'format':
         this.formatCode();
@@ -1780,6 +1797,7 @@ struct CodeEditor {
         this.getUIContext().animateTo({
           curve: nativeSpringCurve()
         }, () => {
+          this.showWorkspaceSearchPanel = false;
           this.showSearchBar = true;
         });
         break;
@@ -2116,6 +2134,7 @@ struct CodeEditor {
     // 重新创建对话框控制器以使用最新的主题
     this.newFileDialogController = new CustomDialogController({
       builder: NewFileDialog({
+        theme: this.currentTheme,
         bgColor: this.currentTheme.colors.surface,
         inputBgColor: this.currentTheme.colors.background,
         textColor: this.currentTheme.colors.text,
@@ -2141,6 +2160,7 @@ struct CodeEditor {
     this.targetDirForNewEntry = parentDir || '';
     this.newFolderDialogController = new CustomDialogController({
       builder: NewFileDialog({
+        theme: this.currentTheme,
         bgColor: this.currentTheme.colors.surface,
         inputBgColor: this.currentTheme.colors.background,
         textColor: this.currentTheme.colors.text,
@@ -2339,6 +2359,7 @@ struct CodeEditor {
     this.renameTargetFile = file;
     this.renameDialogController = new CustomDialogController({
       builder: NewFileDialog({
+        theme: this.currentTheme,
         bgColor: this.currentTheme.colors.surface,
         inputBgColor: this.currentTheme.colors.background,
         textColor: this.currentTheme.colors.text,
@@ -2450,6 +2471,7 @@ struct CodeEditor {
     // 重新创建对话框以使用最新主题
     this.templateDialogController = new CustomDialogController({
       builder: TemplateDialog({
+        theme: this.currentTheme,
         bgColor: this.currentTheme.colors.surface,
         textColor: this.currentTheme.colors.text,
         primaryColor: this.currentTheme.colors.primary,

@@ -2,11 +2,14 @@
  * 新建文件对话框组件
  */
 import { curves } from '@kit.ArkUI';
+import { Theme, ThemeService } from '../services/ThemeService';
+import { neutralPillBackground } from './NativeUIPrimitives';
 
 @CustomDialog
 export struct NewFileDialog {
   controller: CustomDialogController;
   @State fileName: string = '';
+  @Prop theme: Theme = ThemeService.getInstance().getCurrentTheme();
   @Prop bgColor: ResourceColor = '#2D2D30';
   @Prop inputBgColor: ResourceColor = '#1E1E1E';
   @Prop textColor: ResourceColor = '#FFFFFF';
@@ -48,6 +51,9 @@ export struct NewFileDialog {
           .fontColor(this.textColor)
           .placeholderColor(this.secondaryTextColor)
           .caretColor(this.primaryColor)
+          .border({ width: 1, color: this.theme.colors.border })
+          .borderRadius(10)
+          .defaultFocus(true)
           .onChange((value: string) => {
             this.fileName = value;
           })
@@ -63,7 +69,7 @@ export struct NewFileDialog {
           .layoutWeight(1)
           .height(40)
           .fontSize(14)
-          .backgroundColor(this.inputBgColor)
+          .backgroundColor(neutralPillBackground(this.theme))
           .fontColor(this.textColor)
           .stateEffect(true)
           .onClick(() => {
@@ -89,7 +95,8 @@ export struct NewFileDialog {
     .constraintSize({ maxWidth: 380 })
     .padding(20)
     .backgroundColor(this.bgColor)
-    .borderRadius(12)
+    .border({ width: 0.5, color: this.theme.colors.border })
+    .borderRadius(14)
   }
 
   private handleConfirm() {

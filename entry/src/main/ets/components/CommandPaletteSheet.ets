@@ -1,4 +1,5 @@
 import { Theme } from '../services/ThemeService';
+import { nativeBottomInset } from './NativePage';
 
 export interface PaletteCommand {
   id: string;
@@ -13,6 +14,7 @@ export struct CommandPaletteSheet {
   @Prop theme: Theme;
   @Prop commands: PaletteCommand[] = [];
   onSelect: (command: PaletteCommand) => void = () => {};
+  @StorageProp('bottomRectHeight') bottomRectHeight: number = 0;
   @State private query: string = '';
 
   private filteredCommands(): PaletteCommand[] {
@@ -79,6 +81,6 @@ export struct CommandPaletteSheet {
     }
     .width('100%')
     .height('100%')
-    .padding({ left: 20, right: 20, top: 6, bottom: 20 })
+    .padding({ left: 20, right: 20, top: 6, bottom: 20 + nativeBottomInset(this.getUIContext(), this.bottomRectHeight) })
   }
 }

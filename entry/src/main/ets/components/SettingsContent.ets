@@ -8,6 +8,7 @@ import { preferences } from '@kit.ArkData';
 import { ThemeService, Theme } from '../services/ThemeService';
 import { NativeUIService, NativeFullViewport } from '../services/NativeUIService';
 import { NATIVE_MINI_TITLE_HEIGHT, nativeTitleTopInset, nativeBottomInset } from './NativePage';
+import { neutralPillBackground } from './NativeUIPrimitives';
 import {
   GITHUB_REPO_URL,
   GITHUB_REPO_LABEL,
@@ -289,6 +290,8 @@ export struct SettingsContent {
         }
         .width('100%').padding({ left: 12, right: 12, bottom: 12 })
 
+        Divider().strokeWidth(0.5).color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
+
         Row() {
           Text($r('app.string.settings_line_numbers')).fontSize(16).fontColor(this.currentTheme.colors.text)
           Blank()
@@ -297,7 +300,9 @@ export struct SettingsContent {
             .accessibilityText('显示行号')
             .onChange((isOn: boolean) => { this.saveShowLineNumbers(isOn); })
         }
-        .width('100%').padding({ left: 12, right: 12, bottom: 12 })
+        .width('100%').padding({ left: 12, right: 12, top: 10, bottom: 10 })
+
+        Divider().strokeWidth(0.5).color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
 
         Row() {
           Text('自动换行').fontSize(16).fontColor(this.currentTheme.colors.text)
@@ -307,12 +312,12 @@ export struct SettingsContent {
             .accessibilityText('自动换行')
             .onChange((isOn: boolean) => { this.saveWordWrap(isOn); })
         }
-        .width('100%').padding({ left: 12, right: 12, bottom: 12 })
+        .width('100%').padding({ left: 12, right: 12, top: 10, bottom: 12 })
 
         Column() { this.editorPreview() }
           .width('100%').padding({ left: 12, right: 12, bottom: 12 })
       }
-      .width('100%').backgroundColor(this.currentTheme.colors.surface).borderRadius(12).padding(4)
+      .width('100%').backgroundColor(this.currentTheme.colors.surface).borderRadius(16).padding(4)
     }
     .width('100%').alignItems(HorizontalAlign.Start)
   }
@@ -331,15 +336,15 @@ export struct SettingsContent {
           Span(' = ').fontColor(this.currentTheme.syntax.operator)
           Span("'元代码';").fontColor(this.currentTheme.syntax.string)
         }.fontFamily('monospace').fontSize(this.fontSize).lineHeight(this.lineHeight)
-          .height(this.lineHeight).width('100%').maxLines(1)
+          .height(this.lineHeight).width('100%').maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
         Text('// 预览字号、行高和主题').fontColor(this.currentTheme.syntax.comment)
           .fontFamily('monospace').fontSize(this.fontSize).lineHeight(this.lineHeight)
-          .height(this.lineHeight).width('100%').maxLines(1)
+          .height(this.lineHeight).width('100%').maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
         Text() {
           Span('console.log').fontColor(this.currentTheme.syntax.function)
           Span('(message);').fontColor(this.currentTheme.editor.text)
         }.fontFamily('monospace').fontSize(this.fontSize).lineHeight(this.lineHeight)
-          .height(this.lineHeight).width('100%').maxLines(1)
+          .height(this.lineHeight).width('100%').maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
     }.width('100%').padding(12).alignItems(VerticalAlign.Top)
       .backgroundColor(this.currentTheme.editor.background).borderRadius(8)
@@ -387,7 +392,7 @@ export struct SettingsContent {
         }
         .width('100%').padding({ left: 12, right: 12, top: 12, bottom: 12 })
       }
-      .width('100%').backgroundColor(this.currentTheme.colors.surface).borderRadius(12).padding(4)
+      .width('100%').backgroundColor(this.currentTheme.colors.surface).borderRadius(16).padding(4)
     }
     .width('100%').alignItems(HorizontalAlign.Start)
   }
@@ -403,15 +408,20 @@ export struct SettingsContent {
 
       Column() {
         this.navigationItem('插件管理', 'pages/Plugins')
+        Divider().strokeWidth(0.5).color(this.currentTheme.colors.border).margin({ left: 16, right: 16 })
         this.navigationItem($r('app.string.recent_projects_title'), 'pages/RecentProjects')
+        Divider().strokeWidth(0.5).color(this.currentTheme.colors.border).margin({ left: 16, right: 16 })
         this.navigationItem($r('app.string.templates_title'), 'pages/Templates')
+        Divider().strokeWidth(0.5).color(this.currentTheme.colors.border).margin({ left: 16, right: 16 })
         this.navigationItem($r('app.string.help_title'), 'pages/Help')
+        Divider().strokeWidth(0.5).color(this.currentTheme.colors.border).margin({ left: 16, right: 16 })
         this.navigationItem($r('app.string.learning_title'), 'pages/Learning')
+        Divider().strokeWidth(0.5).color(this.currentTheme.colors.border).margin({ left: 16, right: 16 })
         this.navigationItem($r('app.string.changelog_title'), 'pages/Changelog')
       }
       .width('100%')
       .backgroundColor(this.currentTheme.colors.surface)
-      .borderRadius(12)
+      .borderRadius(16)
       .clip(true)
       .padding({ top: 4, bottom: 4 })
     }
@@ -440,7 +450,7 @@ export struct SettingsContent {
         Text('你的五星好评是我持续开源维护的动力')
           .fontSize(12.5)
           .fontColor(this.currentTheme.colors.textSecondary)
-          .maxLines(1)
+          .maxLines(2)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
       }
       .alignItems(HorizontalAlign.Start)
@@ -514,7 +524,7 @@ export struct SettingsContent {
                 .fontColor(this.currentTheme.colors.primary)
                 .padding({ left: 14, right: 14, top: 6, bottom: 6 })
                 .borderRadius(15)
-                .backgroundColor(this.currentTheme.colors.background)
+                .backgroundColor(neutralPillBackground(this.currentTheme))
             }
             .width('100%')
             .padding({ left: 12, right: 12, top: 12, bottom: 12 })
@@ -527,7 +537,7 @@ export struct SettingsContent {
       }
       .width('100%')
       .backgroundColor(this.currentTheme.colors.surface)
-      .borderRadius(12)
+      .borderRadius(16)
       .padding(4)
     }
     .width('100%')
@@ -566,11 +576,11 @@ export struct SettingsContent {
           this.openLinkOrCopy(OFFICIAL_SITE_URL);
         })
         Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
-        this.buildLinkItem('隐私政策', '查看 >', () => {
+        this.buildLinkItem('隐私政策', '查看', () => {
           this.openLinkOrCopy(PRIVACY_POLICY_URL);
         })
         Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
-        this.buildLinkItem('用户协议', '查看 >', () => {
+        this.buildLinkItem('用户协议', '查看', () => {
           this.openLinkOrCopy(USER_TERMS_URL);
         })
         Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
@@ -579,7 +589,7 @@ export struct SettingsContent {
         })
 
       }
-      .width('100%').backgroundColor(this.currentTheme.colors.surface).borderRadius(12).padding(4)
+      .width('100%').backgroundColor(this.currentTheme.colors.surface).borderRadius(16).padding(4)
     }
     .width('100%').alignItems(HorizontalAlign.Start)
   }
@@ -591,62 +601,62 @@ export struct SettingsContent {
         .width('100%').padding({ left: 4, bottom: 8 })
 
       Column() {
-        Row() {
-          Text($r('app.string.settings_feedback_title')).fontSize(16).fontColor(this.currentTheme.colors.text)
-          Blank()
-          Text($r('app.string.settings_feedback_action')).fontSize(14).fontColor(this.currentTheme.colors.textSecondary)
-        }
-        .width('100%').height(52).padding({ left: 12, right: 12 })
-        .onClick(() => { this.openFeedback(); })
+        this.buildLinkItem($r('app.string.settings_feedback_title'), $r('app.string.settings_feedback_action'), () => {
+          this.openFeedback();
+        })
 
         Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
 
-        Row() {
-          Text('GitHub Issues').fontSize(16).fontColor(this.currentTheme.colors.text)
-          Blank()
-          Text('提交反馈 >').fontSize(14).fontColor(this.currentTheme.colors.textSecondary)
-        }
-        .width('100%').height(52).padding({ left: 12, right: 12 })
-        .onClick(() => { this.openLinkOrCopy(GITHUB_ISSUES_URL); })
+        this.buildLinkItem('GitHub Issues', '提交反馈', () => {
+          this.openLinkOrCopy(GITHUB_ISSUES_URL);
+        })
 
         Divider().color(this.currentTheme.colors.border).margin({ left: 12, right: 12 })
 
-        Row() {
-          Text($r('app.string.settings_rate')).fontSize(16).fontColor(this.currentTheme.colors.text)
-          Blank()
-          Text($r('app.string.settings_rate_action')).fontSize(14).fontColor(this.currentTheme.colors.textSecondary)
-        }
-        .width('100%').height(52).padding({ left: 12, right: 12 })
-        .onClick(() => {
+        this.buildLinkItem($r('app.string.settings_rate'), $r('app.string.settings_rate_action'), () => {
           RatingPromptManager.shared.openManually();
         })
       }
-      .width('100%').backgroundColor(this.currentTheme.colors.surface).borderRadius(12).padding(4)
+      .width('100%').backgroundColor(this.currentTheme.colors.surface).borderRadius(16).padding(4)
     }
     .width('100%').alignItems(HorizontalAlign.Start)
   }
 
   @Builder
   buildItem(label: ResourceStr, value: ResourceStr | string, showArrow: boolean) {
-    Row() {
+    Row({ space: 8 }) {
       Text(label).fontSize(16).fontColor(this.currentTheme.colors.text)
       Blank()
-      Text(value + (showArrow ? ' >' : '')).fontSize(14).fontColor(this.currentTheme.colors.textSecondary)
+      Text(value).fontSize(14).fontColor(this.currentTheme.colors.textSecondary)
+      if (showArrow) {
+        SymbolGlyph($r('sys.symbol.chevron_right'))
+          .fontSize(16)
+          .fontColor([this.currentTheme.colors.textSecondary])
+      }
     }.width('100%').height(52).padding({ left: 12, right: 12 })
   }
 
   @Builder
-  buildLinkItem(label: ResourceStr | string, value: string, onClick?: () => void) {
-    Row() {
+  buildLinkItem(label: ResourceStr | string, value: ResourceStr | string, onClick?: () => void) {
+    Row({ space: 12 }) {
       Text(label)
         .fontSize(16)
         .fontColor(this.currentTheme.colors.text)
-      Blank()
-      Row({ space: 6 }) {
+      Row({ space: 4 }) {
         Text(value)
           .fontSize(14)
           .fontColor(this.currentTheme.colors.textSecondary)
+          .maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis })
+          .textAlign(TextAlign.End)
+          .flexShrink(1)
+        SymbolGlyph($r('sys.symbol.chevron_right'))
+          .fontSize(16)
+          .fontColor([this.currentTheme.colors.textSecondary])
       }
+      .layoutWeight(1)
+      .justifyContent(FlexAlign.End)
+      .alignItems(VerticalAlign.Center)
     }
     .width('100%')
     .height(52)

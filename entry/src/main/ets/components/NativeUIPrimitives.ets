@@ -68,7 +68,7 @@ export struct NativeSegmentedControl {
   onSelect: (index: number) => void = () => {};
 
   private activeBackground(): ResourceColor {
-    return isLightTheme(this.theme) ? '#FFFFFF' : '#2C2F36';
+    return isLightTheme(this.theme) ? '#FFFFFF' : this.theme.colors.surface;
   }
 
   build() {
@@ -89,6 +89,9 @@ export struct NativeSegmentedControl {
         .alignItems(VerticalAlign.Center)
         .borderRadius(17)
         .backgroundColor(this.selectedIndex === index ? this.activeBackground() : Color.Transparent)
+        .border(this.selectedIndex === index
+          ? { width: 0.5, color: this.theme.colors.border }
+          : { width: 0, color: Color.Transparent })
         .shadow(this.selectedIndex === index
           ? { radius: 6, color: isLightTheme(this.theme) ? '#14000000' : '#33000000', offsetY: 1 }
           : { radius: 0, color: Color.Transparent })
@@ -105,7 +108,7 @@ export struct NativeSegmentedControl {
     .height(40)
     .padding(3)
     .borderRadius(20)
-    .backgroundColor(this.theme.colors.surface)
+    .backgroundColor(neutralPillBackground(this.theme))
   }
 }
 

@@ -18,7 +18,8 @@ export struct WorkspaceSearchPanel {
   onClose?: () => void;
 
   build() {
-    Column({ space: 10 }) {
+    Column() {
+      Column({ space: 10 }) {
       Row() {
         Text('项目搜索')
           .fontSize(14)
@@ -109,7 +110,7 @@ export struct WorkspaceSearchPanel {
           .padding({ right: 2 })
         }
         .width('100%')
-        .height(190)
+        .constraintSize({ maxHeight: 190 })
         .scrollBar(BarState.Auto)
       }
     }
@@ -126,6 +127,9 @@ export struct WorkspaceSearchPanel {
     })
     .transition(TransitionEffect.OPACITY.animation({ duration: 220, curve: Curve.EaseInOut })
       .combine(TransitionEffect.translate({ y: -8 })))
+    }
+    .width('100%')
+    .padding({ left: 12, right: 12, top: 6, bottom: 6 })
   }
 
   @Builder
@@ -139,7 +143,7 @@ export struct WorkspaceSearchPanel {
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
           .layoutWeight(1)
-        Text(`Ln ${item.line}, Col ${item.column}`)
+        Text(`行 ${item.line}, 列 ${item.column}`)
           .fontSize(10.5)
           .fontColor(this.theme.colors.textSecondary)
       }

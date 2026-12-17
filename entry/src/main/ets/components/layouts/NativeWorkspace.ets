@@ -16,6 +16,8 @@ import { WorkspaceMenuParams, workspaceActionsMenu } from '../NativeWorkspaceMen
 import { CommandPaletteSheet, PaletteCommand } from '../CommandPaletteSheet';
 import { CommandDescriptor } from '../../core/extensions/CommandRegistry';
 import { FileItem, FileManagerService } from '../../services/FileManagerService';
+import { withAlpha } from '../../services/ThemeService';
+import { NativeActionButton, isLightTheme, neutralPillBackground } from '../NativeUIPrimitives';
 import { FileTab } from '../../models/FileTabModel';
 import { WorkspaceSearchResult } from '../../models/WorkspaceSearchModel';
 import { webview } from '@kit.ArkWeb';
@@ -89,6 +91,11 @@ export struct NativeWorkspace {
 
   private floatingContentInset(): number {
     return this.compact && NativeUIService.hasFloatingTabs() ? 96 : 0;
+  }
+
+  private codingToolbarBottomMargin(): number {
+    return this.floatingContentInset() > 0 ?
+      this.floatingContentInset() + nativeBottomInset(this.getUIContext(), this.bottomRectHeight) : 0;
   }
 
   private titleContentInset(): number {
@@ -248,26 +255,73 @@ export struct NativeWorkspace {
         .backgroundColor(this.state.currentTheme.colors.background)
         .onChange((value: string) => this.callbacks.onSearchChange(value))
         .onSubmit(() => this.callbacks.onPerformSearch())
-      Row({ space: 8 }) {
+      Row({ space: 6 }) {
         TextInput({ text: this.state.replaceText, placeholder: '替换为' })
-          .layoutWeight(1).height(40).fontColor(this.state.currentTheme.colors.text)
+          .layoutWeight(1).height(38).fontColor(this.state.currentTheme.colors.text)
+          .placeholderColor(this.state.currentTheme.colors.textSecondary)
+          .caretColor(this.state.currentTheme.colors.primary)
           .backgroundColor(this.state.currentTheme.colors.background)
+          .border({ width: 0.5, color: this.state.currentTheme.colors.border })
+          .borderRadius(10)
           .onChange((value: string) => this.callbacks.onReplaceChange(value))
-        Button('替换').height(40).fontSize(12).onClick(() => this.callbacks.onReplaceCurrent())
-        Button('全部').height(40).fontSize(12).onClick(() => this.callbacks.onReplaceAll())
+        NativeActionButton({
+          label: '替换',
+          role: 'secondary',
+          theme: this.state.currentTheme,
+          controlHeight: 36,
+          onTap: () => this.callbacks.onReplaceCurrent()
+        })
+        NativeActionButton({
+          label: '全部',
+          role: 'secondary',
+          theme: this.state.currentTheme,
+          controlHeight: 36,
+          onTap: () => this.callbacks.onReplaceAll()
+        })
       }
-      Row({ space: 8 }) {
+      Row({ space: 6 }) {
         Text(this.state.searchResults.length > 0 ?
           `${this.state.currentSearchIndex + 1} / ${this.state.searchResults.length}` : '无匹配')
           .fontSize(12).fontColor(this.state.currentTheme.colors.textSecondary)
         Blank()
-        Button('查找').height(32).fontSize(12).onClick(() => this.callbacks.onPerformSearch())
-        Button('上一处').height(32).fontSize(12).onClick(() => this.callbacks.onPrevSearch())
-        Button('下一处').height(32).fontSize(12).onClick(() => this.callbacks.onNextSearch())
-        Button('完成').height(32).fontSize(12).onClick(() => this.callbacks.onCloseSearchBar())
-      }
+        NativeActionButton({
+          label: '查找',
+          role: 'primary',
+          theme: this.state.currentTheme,
+          controlHeight: 32,
+          onTap: () => this.callbacks.onPerformSearch()
+        })
+        Button({ type: ButtonType.Circle }) {
+          SymbolGlyph($r('sys.symbol.chevron_up'))
+            .fontSize(16)
+            .fontColor([this.state.currentTheme.colors.text])
+        }
+          .width(32).height(32)
+          .backgroundColor(neutralPillBackground(this.state.currentTheme))
+          .accessibilityText('上一处')
+          .onClick(() => this.callbacks.onPrevSearch())
+        Button({ type: ButtonType.Circle }) {
+          SymbolGlyph($r('sys.symbol.chevron_down'))
+            .fontSize(16)
+            .fontColor([this.state.currentTheme.colors.text])
+        }
+          .width(32).height(32)
+          .backgroundColor(neutralPillBackground(this.state.currentTheme))
+          .accessibilityText('下一处')
+          .onClick(() => this.callbacks.onNextSearch())
+        Button({ type: ButtonType.Circle }) {
+          SymbolGlyph($r('sys.symbol.xmark'))
+            .fontSize(15)
+            .fontColor([this.state.currentTheme.colors.textSecondary])
+        }
+          .width(32).height(32)
+          .backgroundColor(neutralPillBackground(this.state.currentTheme))
+          .accessibilityText('完成')
+          .onClick(() => this.callbacks.onCloseSearchBar())
+      }.width('100%').alignItems(VerticalAlign.Center)
     }
     .padding(12).width('100%').backgroundColor(this.state.currentTheme.colors.surface)
+    .border({ width: { bottom: 0.5 }, color: this.state.currentTheme.colors.border })
   }
 
   @Builder
@@ -311,7 +365,7 @@ export struct NativeWorkspace {
           wordWrap: this.state.wordWrap,
           searchMatches: this.state.searchMatchSpans,
           activeSearchIndex: this.state.currentSearchIndex,
-          bottomInset: this.floatingContentInset() + (this.compact ? 36 : 0),
+          bottomInset: 0,
           textColor: this.state.currentTheme.editor.text, bgColor: this.state.currentTheme.editor.background,
           lineNumberColor: this.state.currentTheme.editor.lineNumber, caretColor: this.state.currentTheme.editor.cursor,
           keywordColor: this.state.currentTheme.syntax.keyword, stringColor: this.state.currentTheme.syntax.string,
@@ -334,7 +388,7 @@ export struct NativeWorkspace {
           onRedo: () => this.callbacks.onRedo(),
           onInsertSnippet: (text: string, caretDelta: number) => this.callbacks.onInsertSnippet(text, caretDelta)
         })
-          .margin({ bottom: this.floatingContentInset() > 0 ? 78 : 0 })
+          .margin({ bottom: this.codingToolbarBottomMargin() })
       }
       if (this.floatingContentInset() === 0) {
         this.editorStatus()
@@ -389,13 +443,26 @@ export struct NativeWorkspace {
   files() {
     Column({ space: this.compact ? 0 : 12 }) {
       if (!this.compact) {
-        Row({ space: 6 }) {
-          Text('工作区').fontSize(20).fontWeight(FontWeight.Medium).fontColor(this.state.currentTheme.colors.text)
+        Row({ space: 4 }) {
+          Text('工作区').fontSize(17).fontWeight(FontWeight.Medium).fontColor(this.state.currentTheme.colors.text)
+            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
           Blank()
-          Button('打开').height(34).fontSize(12).onClick(() => this.callbacks.onOpenWorkspace())
-          Button('目录').height(34).fontSize(12).onClick(() => this.callbacks.onNewFolder())
-          Button('新建').height(34).fontSize(12).onClick(() => this.callbacks.onNewFile())
-        }.width('100%')
+          Button({ type: ButtonType.Circle }) {
+            SymbolGlyph($r('sys.symbol.folder')).fontSize(16).fontColor([this.state.currentTheme.colors.text])
+          }
+            .width(32).height(32).backgroundColor(neutralPillBackground(this.state.currentTheme))
+            .accessibilityText('打开工作区').onClick(() => this.callbacks.onOpenWorkspace())
+          Button({ type: ButtonType.Circle }) {
+            SymbolGlyph($r('sys.symbol.folder_badge_plus')).fontSize(16).fontColor([this.state.currentTheme.colors.text])
+          }
+            .width(32).height(32).backgroundColor(neutralPillBackground(this.state.currentTheme))
+            .accessibilityText('新建文件夹').onClick(() => this.callbacks.onNewFolder())
+          Button({ type: ButtonType.Circle }) {
+            SymbolGlyph($r('sys.symbol.plus')).fontSize(16).fontColor([this.state.currentTheme.colors.primary])
+          }
+            .width(32).height(32).backgroundColor(neutralPillBackground(this.state.currentTheme))
+            .accessibilityText('新建文件').onClick(() => this.callbacks.onNewFile())
+        }.width('100%').alignItems(VerticalAlign.Center)
       }
       List({ space: 6, scroller: this.filesScroller }) {
         ListItem() {
@@ -404,7 +471,7 @@ export struct NativeWorkspace {
               .fontColor(this.state.currentTheme.colors.textSecondary).maxLines(2).width('100%')
             Search({ value: this.fileQuery, placeholder: '搜索文件名' }).height(40)
               .fontColor(this.state.currentTheme.colors.text).placeholderColor(this.state.currentTheme.colors.textSecondary)
-              .backgroundColor(this.state.currentTheme.colors.surface)
+              .backgroundColor(this.compact ? this.state.currentTheme.colors.surface : this.state.currentTheme.colors.background)
               .onChange((value: string) => { this.fileQuery = value; })
           }.width('100%').padding({ bottom: 6 })
         }
@@ -416,40 +483,55 @@ export struct NativeWorkspace {
               .fontColor(this.state.currentTheme.colors.textSecondary)
               .width('100%')
 
-            Row({ space: 8 }) {
-              Button('Python')
+            Row({ space: this.compact ? 8 : 6 }) {
+              Button({ type: ButtonType.Normal }) {
+                Text('Python')
+                  .fontSize(this.compact ? 13 : 12)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.state.currentTheme.colors.primary)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+              }
                 .layoutWeight(1)
                 .height(36)
-                .fontSize(13)
-                .fontWeight(FontWeight.Medium)
-                .fontColor(this.state.currentTheme.colors.primary)
-                .backgroundColor(this.state.currentTheme.colors.surface)
+                .padding({ left: this.compact ? 8 : 4, right: this.compact ? 8 : 4 })
+                .backgroundColor(this.compact ? this.state.currentTheme.colors.surface : neutralPillBackground(this.state.currentTheme))
                 .borderRadius(12)
                 .onClick(() => {
                   this.callbacks.onQuickStartDemo?.('python');
                   this.selectSection(0);
                 })
 
-              Button('TypeScript')
+              Button({ type: ButtonType.Normal }) {
+                Text(this.compact ? 'TypeScript' : 'TS')
+                  .fontSize(this.compact ? 13 : 12)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.state.currentTheme.colors.primary)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+              }
                 .layoutWeight(1)
                 .height(36)
-                .fontSize(13)
-                .fontWeight(FontWeight.Medium)
-                .fontColor(this.state.currentTheme.colors.primary)
-                .backgroundColor(this.state.currentTheme.colors.surface)
+                .padding({ left: this.compact ? 8 : 4, right: this.compact ? 8 : 4 })
+                .backgroundColor(this.compact ? this.state.currentTheme.colors.surface : neutralPillBackground(this.state.currentTheme))
                 .borderRadius(12)
                 .onClick(() => {
                   this.callbacks.onQuickStartDemo?.('typescript');
                   this.selectSection(0);
                 })
 
-              Button('SQLite')
+              Button({ type: ButtonType.Normal }) {
+                Text('SQLite')
+                  .fontSize(this.compact ? 13 : 12)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(this.state.currentTheme.colors.primary)
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+              }
                 .layoutWeight(1)
                 .height(36)
-                .fontSize(13)
-                .fontWeight(FontWeight.Medium)
-                .fontColor(this.state.currentTheme.colors.primary)
-                .backgroundColor(this.state.currentTheme.colors.surface)
+                .padding({ left: this.compact ? 8 : 4, right: this.compact ? 8 : 4 })
+                .backgroundColor(this.compact ? this.state.currentTheme.colors.surface : neutralPillBackground(this.state.currentTheme))
                 .borderRadius(12)
                 .onClick(() => {
                   this.callbacks.onQuickStartDemo?.('sql');
@@ -468,7 +550,10 @@ export struct NativeWorkspace {
                 .fontColor(this.state.currentTheme.colors.text)
               Text(this.fileQuery ? '试试其他名称' : '创建文件，或打开设备中的工作区')
                 .fontSize(13).fontColor(this.state.currentTheme.colors.textSecondary)
-              Button('新建文件').onClick(() => this.callbacks.onNewFile())
+              Button('新建文件')
+                .backgroundColor(this.state.currentTheme.colors.primary)
+                .fontColor('#FFFFFF')
+                .onClick(() => this.callbacks.onNewFile())
             }.width('100%').padding({ top: 64, bottom: 48 }).justifyContent(FlexAlign.Center)
           }
         } else {
@@ -495,7 +580,9 @@ export struct NativeWorkspace {
                 }.layoutWeight(1).alignItems(HorizontalAlign.Start)
               }.width('100%').padding({ left: 12 + row.depth * 16, right: 12, top: 10, bottom: 10 }).borderRadius(12)
               .constraintSize({ minHeight: 48 })
-              .backgroundColor(row.file.path === this.state.filePath ? this.state.currentTheme.colors.surface : Color.Transparent)
+              .backgroundColor(row.file.path === this.state.filePath
+                ? (this.compact ? this.state.currentTheme.colors.surface : withAlpha(this.state.currentTheme.colors.primary, '1F'))
+                : Color.Transparent)
             }
             .onClick(() => {
               if (row.file.isDirectory) {
@@ -530,16 +617,20 @@ export struct NativeWorkspace {
   console() {
     Column({ space: this.compact ? 0 : 12 }) {
       if (!this.compact) {
-        Row({ space: 8 }) {
-          Text('控制台').fontSize(20).fontWeight(FontWeight.Medium).fontColor(this.state.currentTheme.colors.text)
+        Row({ space: 6 }) {
+          Text('控制台').fontSize(17).fontWeight(FontWeight.Medium).fontColor(this.state.currentTheme.colors.text)
           Blank()
-          Button('复制').fontSize(12).height(36).onClick(() => this.callbacks.onCopyConsole())
-          Button('清空').fontSize(12).height(36).onClick(() => this.callbacks.onClearConsole())
+          NativeActionButton({ label: '复制', role: 'secondary', theme: this.state.currentTheme, controlHeight: 30,
+            onTap: () => this.callbacks.onCopyConsole() })
+          NativeActionButton({ label: '清空', role: 'secondary', theme: this.state.currentTheme, controlHeight: 30,
+            onTap: () => this.callbacks.onClearConsole() })
           if (this.state.runHistory.length > 0) {
-            Button('历史').fontSize(12).height(36).onClick(() => { this.showRunHistory = !this.showRunHistory; })
+            NativeActionButton({ label: '历史', role: 'secondary', theme: this.state.currentTheme, controlHeight: 30,
+              onTap: () => { this.showRunHistory = !this.showRunHistory; } })
           }
-          Button('收起').fontSize(12).height(36).onClick(() => this.callbacks.onCloseConsole())
-        }.width('100%')
+          NativeActionButton({ label: '收起', role: 'secondary', theme: this.state.currentTheme, controlHeight: 30,
+            onTap: () => this.callbacks.onCloseConsole() })
+        }.width('100%').alignItems(VerticalAlign.Center)
       }
       List({ space: 8, scroller: this.consoleScroller }) {
         if (this.showRunHistory) {
@@ -548,7 +639,8 @@ export struct NativeWorkspace {
               ForEach(this.state.runHistory, (run: string, index: number) => {
                 Text(run).fontSize(12).fontColor(this.state.currentTheme.colors.textSecondary).width('100%')
               }, (run: string, index: number) => `${index}:${run}`)
-            }.width('100%').padding(12).borderRadius(12).backgroundColor(this.state.currentTheme.colors.surface)
+            }.width('100%').padding(12).borderRadius(12)
+              .backgroundColor(this.compact ? this.state.currentTheme.colors.surface : this.state.currentTheme.colors.background)
           }
         }
         if (this.state.isExecutingCode) {
@@ -571,7 +663,11 @@ export struct NativeWorkspace {
           ListItem() {
             Column({ space: 12 }) {
               Text('运行结果会显示在这里').fontSize(15).fontColor(this.state.currentTheme.colors.textSecondary)
-              Button('运行当前文件').enabled(!this.state.isExecutingCode).onClick(() => this.callbacks.onRunCode())
+              Button('运行当前文件')
+                .backgroundColor(this.state.currentTheme.colors.primary)
+                .fontColor('#FFFFFF')
+                .enabled(!this.state.isExecutingCode)
+                .onClick(() => this.callbacks.onRunCode())
             }.width('100%').padding({ top: 72, bottom: 48 }).justifyContent(FlexAlign.Center)
           }
         } else {
@@ -684,7 +780,6 @@ export struct NativeWorkspace {
         SettingsContent({ active: this.activeSection === 3, bottomInset: this.floatingContentInset(), scroller: this.settingsScroller,
           onEditorPreferencesChange: () => this.callbacks.onEditorPreferencesChange() })
       }.width('100%').height('100%')
-        .attributeModifier(new NativeTitleInset(this.titleContentInset()))
         .backgroundColor(this.state.currentTheme.colors.background)
     }
       .clip(false)
@@ -793,6 +888,7 @@ export struct NativeWorkspace {
       MarkdownPreview({ markdown: this.state.content, theme: this.state.currentTheme })
         .width('100%').layoutWeight(1)
     }.width('100%').height('100%').backgroundColor(this.state.currentTheme.colors.background)
+      .padding({ bottom: nativeBottomInset(this.getUIContext(), this.bottomRectHeight) })
   }
 
   @Builder
@@ -808,7 +904,12 @@ export struct NativeWorkspace {
         onStdinChange: (value: string) => this.callbacks.onRunStdinChange(value),
         onTimeoutChange: (value: string) => this.callbacks.onRunTimeoutChange(value)
       })
-    }.width('100%').padding(16)
+    }.width('100%').padding({
+      left: 16,
+      right: 16,
+      top: 16,
+      bottom: 16 + nativeBottomInset(this.getUIContext(), this.bottomRectHeight)
+    })
   }
 
   /** 应用沙箱路径对用户没有意义，只展示工作区名称 */
@@ -836,7 +937,7 @@ export struct NativeWorkspace {
   }
 
   build() {
-    WithTheme({ colorMode: this.state.currentTheme.id === 'light' || this.state.currentTheme.id === 'harmony-light' ?
+    WithTheme({ colorMode: isLightTheme(this.state.currentTheme) ?
       ThemeColorMode.LIGHT : ThemeColorMode.DARK }) {
       Stack() {
         NativePage({ title: this.pageTitle(), showBack: false,

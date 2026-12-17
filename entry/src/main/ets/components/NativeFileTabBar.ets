@@ -116,8 +116,10 @@ export struct NativeFileTabBar {
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
             .constraintSize({ maxWidth: 180 })
-          Row().width(6).height(6).borderRadius(3).backgroundColor(this.theme.colors.primary)
-            .opacity(tab.isModified ? 1 : 0).accessibilityLevel('no')
+          if (tab.isModified) {
+            Row().width(6).height(6).borderRadius(3).backgroundColor(this.theme.colors.primary)
+              .accessibilityLevel('no')
+          }
         }
       }
       .id(`file-tab-${tab.id}`)
@@ -211,6 +213,7 @@ export struct NativeFileTabBar {
         .accessibilityText('新建文件标签')
     }
     .width('100%').height(52)
+    .border({ width: { bottom: 0.5 }, color: this.theme.colors.border })
     .attributeModifier(new NativePanelMaterial(this.theme.colors.background, this.immersive))
   }
 }

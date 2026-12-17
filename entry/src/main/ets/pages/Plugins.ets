@@ -2,10 +2,10 @@ import { common } from '@kit.AbilityKit';
 import { picker } from '@kit.CoreFileKit';
 import pasteboard from '@ohos.pasteboard';
 import { Theme, ThemeService } from '../services/ThemeService';
-import { NativeScrollPage } from '../components/NativePage';
+import { NativeScrollPage, nativeBottomInset } from '../components/NativePage';
 import {
   NativeActionButton, NativeGroupedCard, NativeListDivider, NativeSectionHeader,
-  NativeSegmentedControl, neutralPillBackground
+  NativeSegmentedControl, isLightTheme, neutralPillBackground
 } from '../components/NativeUIPrimitives';
 import { PluginStore, PluginCandidate, WorkspaceDevPlugin } from '../services/PluginStore';
 import { PluginMarketplaceService } from '../services/PluginMarketplaceService';
@@ -44,6 +44,7 @@ struct Plugins {
   @State githubInstalling: boolean = false;
   @State settingsPlugin: InstalledPlugin | undefined = undefined;
   @State settingsDraft: PluginSettingsValues = {};
+  @StorageProp('bottomRectHeight') bottomRectHeight: number = 0;
 
   private store: PluginStore = PluginStore.getInstance();
   private marketplace: PluginMarketplaceService = PluginMarketplaceService.getInstance();
@@ -423,7 +424,7 @@ struct Plugins {
               Row({ space: 6 }) {
                 Text(plugin.manifest.name)
                   .fontSize(16).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text)
-                  .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
                 Text(`v${plugin.manifest.version}`)
                   .fontSize(12).fontColor(this.theme.colors.textSecondary)
               }
@@ -750,6 +751,7 @@ struct Plugins {
         Row({ space: 8 }) {
           Text(this.candidate!.manifest.name)
             .fontSize(18).fontWeight(FontWeight.Medium).fontColor(this.theme.colors.text)
+            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
           Text(`v${this.candidate!.manifest.version}`)
             .fontSize(13).fontColor(this.theme.colors.textSecondary)
         }
@@ -794,7 +796,10 @@ struct Plugins {
             }).id('plugins-install')
           }.layoutWeight(1)
         }.width('100%')
-      }.width('100%').padding({ left: 20, right: 20, top: 8, bottom: 24 })
+      }.width('100%').padding({
+        left: 20, right: 20, top: 8,
+        bottom: 24 + nativeBottomInset(this.getUIContext(), this.bottomRectHeight)
+      })
     }
   }
 
@@ -821,7 +826,10 @@ struct Plugins {
         buttonEnabled: !this.busy && !this.githubInstalling,
         onTap: () => { this.installFromGitHub(); }
       }).id('market-github-install')
-    }.width('100%').padding({ left: 20, right: 20, top: 8, bottom: 24 })
+    }.width('100%').padding({
+      left: 20, right: 20, top: 8,
+      bottom: 24 + nativeBottomInset(this.getUIContext(), this.bottomRectHeight)
+    })
   }
 
   @Builder
@@ -895,7 +903,12 @@ struct Plugins {
   pluginSettingsSheet() {
     if (this.settingsPlugin) {
       Column({ space: 16 }) {
-        NativeGroupedCard({ theme: this.theme, content: () => { this.settingsCardContent(); } })
+        Scroll() {
+          NativeGroupedCard({ theme: this.theme, content: () => { this.settingsCardContent(); } })
+        }
+        .width('100%')
+        .constraintSize({ maxHeight: '60%' })
+        .scrollBar(BarState.Auto)
 
         NativeActionButton({
           label: '保存设置',
@@ -905,45 +918,50 @@ struct Plugins {
           controlHeight: 44,
           onTap: () => { this.savePluginSettings(); }
         }).id('plugin-settings-save')
-      }.width('100%').padding({ left: 20, right: 20, top: 8, bottom: 24 })
+      }.width('100%').padding({
+        left: 20, right: 20, top: 8,
+        bottom: 24 + nativeBottomInset(this.getUIContext(), this.bottomRectHeight)
+      })
     }
   }
 
   build() {
-    Stack() {
-      NativeScrollPage({
-        title: '插件管理',
-        theme: this.theme,
-        scroller: this.scroller,
-        horizontalPadding: 16,
-        topSpacing: 12,
-        bottomSpacing: 40,
-        content: () => { this.content(); }
-      })
-
-      Column().width(0).height(0)
-        .bindSheet(this.candidate !== undefined, this.candidateSheet, {
-          title: { title: '安装前确认' },
-          height: SheetSize.FIT_CONTENT,
-          backgroundColor: this.theme.colors.background,
-          onDisappear: () => { this.discardCandidate(); }
+    WithTheme({ colorMode: isLightTheme(this.theme) ? ThemeColorMode.LIGHT : ThemeColorMode.DARK }) {
+      Stack() {
+        NativeScrollPage({
+          title: '插件管理',
+          theme: this.theme,
+          scroller: this.scroller,
+          horizontalPadding: 16,
+          topSpacing: 12,
+          bottomSpacing: 40,
+          content: () => { this.content(); }
         })
 
-      Column().width(0).height(0)
-        .bindSheet(this.showGitHubSheet, this.githubInstallSheet, {
-          title: { title: '从 GitHub 仓库安装' },
-          height: SheetSize.FIT_CONTENT,
-          backgroundColor: this.theme.colors.background,
-          onDisappear: () => { this.showGitHubSheet = false; }
-        })
+        Column().width(0).height(0)
+          .bindSheet(this.candidate !== undefined, this.candidateSheet, {
+            title: { title: '安装前确认' },
+            height: SheetSize.FIT_CONTENT,
+            backgroundColor: this.theme.colors.background,
+            onDisappear: () => { this.discardCandidate(); }
+          })
 
-      Column().width(0).height(0)
-        .bindSheet(this.settingsPlugin !== undefined, this.pluginSettingsSheet, {
-          title: { title: this.settingsPlugin ? `${this.settingsPlugin.manifest.name} · 设置` : '插件设置' },
-          height: SheetSize.FIT_CONTENT,
-          backgroundColor: this.theme.colors.background,
-          onDisappear: () => { this.settingsPlugin = undefined; }
-        })
-    }.width('100%').height('100%')
+        Column().width(0).height(0)
+          .bindSheet(this.showGitHubSheet, this.githubInstallSheet, {
+            title: { title: '从 GitHub 仓库安装' },
+            height: SheetSize.FIT_CONTENT,
+            backgroundColor: this.theme.colors.background,
+            onDisappear: () => { this.showGitHubSheet = false; }
+          })
+
+        Column().width(0).height(0)
+          .bindSheet(this.settingsPlugin !== undefined, this.pluginSettingsSheet, {
+            title: { title: this.settingsPlugin ? `${this.settingsPlugin.manifest.name} · 设置` : '插件设置' },
+            height: SheetSize.FIT_CONTENT,
+            backgroundColor: this.theme.colors.background,
+            onDisappear: () => { this.settingsPlugin = undefined; }
+          })
+      }.width('100%').height('100%')
+    }
   }
 }

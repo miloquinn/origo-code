@@ -79,6 +79,7 @@ export struct CodeEditorView {
   @Prop @Watch('refreshStyles') operatorColor: string = '#D4D4D4';
   @Prop @Watch('refreshStyles') typeColor: string = '#4EC9B0';
   @State lineNumbers: string = '1';
+  @State lineNumberWidth: number = 48;
   @State textWidth: number = 0;
   @State viewportWidth: number = 0;
   @State viewportHeight: number = 0;
@@ -195,6 +196,8 @@ export struct CodeEditorView {
     }
     this.lineWidths = activeWidths;
     this.lineNumbers = numbers.join('\n');
+    const digits = Math.max(2, String(Math.max(1, this.document.getLineCount())).length);
+    this.lineNumberWidth = Math.ceil(Math.max(48, digits * this.fontSize * 0.68 + 16));
     this.textWidth = width + 48;
     this.documentHeight = this.document.getLineCount() * this.lineHeight + 32;
   }
@@ -408,14 +411,14 @@ export struct CodeEditorView {
     Scroll(this.scroller) {
       Row() {
         if (this.showLineNumbers) {
-          Text(this.lineNumbers).width(48).fontFamily('monospace').fontSize(this.fontSize)
+          Text(this.lineNumbers).width(this.lineNumberWidth).fontFamily('monospace').fontSize(this.fontSize)
             .lineHeight(this.lineHeight).fontColor(this.lineNumberColor).textAlign(TextAlign.End)
             .padding({ top: 12, right: 10 }).hitTestBehavior(HitTestMode.None)
         }
         Scroll() {
           RichEditor({ controller: this.controller })
             .id('native-code-editor')
-            .width(this.wordWrap ? Math.max(120, this.viewportWidth - (this.showLineNumbers ? 48 : 0)) : Math.max(this.viewportWidth, this.textWidth))
+            .width(this.wordWrap ? Math.max(120, this.viewportWidth) : Math.max(this.viewportWidth, this.textWidth))
             .constraintSize({ minHeight: Math.max(this.viewportHeight - this.bottomInset, this.documentHeight) })
             .height(this.wordWrap ? undefined : Math.max(this.viewportHeight - this.bottomInset, this.documentHeight))
             .backgroundColor(this.bgColor).caretColor(this.caretColor)
