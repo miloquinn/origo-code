@@ -434,7 +434,7 @@ export struct CodeEditorView {
               return change.replacedImageSpans.length === 0 && change.replacedSymbolSpans.length === 0;
             })
             .onDidChange((before: TextRange, after: TextRange) => { this.changed(before, after); })
-        }.scrollable(this.wordWrap ? ScrollDirection.None : ScrollDirection.Horizontal).scrollBar(BarState.Auto).layoutWeight(1)
+        }.scrollable(this.wordWrap ? ScrollDirection.None : ScrollDirection.Horizontal).scrollBar(BarState.Off).layoutWeight(1)
           .onAreaChange((_old: Area, area: Area) => { this.viewportWidth = Number(area.width); })
       }.width('100%').alignItems(VerticalAlign.Top).padding({ bottom: this.bottomInset })
     }.width('100%').height('100%').scrollBar(BarState.Auto).backgroundColor(this.bgColor)

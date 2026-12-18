@@ -24,6 +24,17 @@ struct Changelog {
   private themeService: ThemeService = ThemeService.getInstance();
   private releases: ReleaseNote[] = [
     {
+      version: '4.2.1',
+      date: '2026-12-18',
+      highlight: '界面细节打磨与交互流畅度优化',
+      items: [
+        '移除编辑器底部横向暴露滚动条，符号快捷工具条衔接更简洁清爽',
+        '设置页启用原生弹簧回弹并隐藏多余右侧滚动条，统一鸿蒙 6 原生质感',
+        '精简设置页语言说明为纯中文，优化深浅色主题对比度与弹窗底部安全区避让',
+        '修复自动换行下宽行截断与手机端设置页顶部双重留白问题'
+      ]
+    },
+    {
       version: '4.2.0',
       date: '2026-12-09',
       highlight: '在线插件市场与核心编辑升级',

@@ -224,7 +224,7 @@ export struct SettingsContent {
     }
     .width('100%').constraintSize({ maxWidth: 760 })
     .attributeModifier(new NativeFullViewport())
-    .padding({ left: 16, right: 16 }).scrollBar(BarState.Auto)
+    .padding({ left: 16, right: 16 }).scrollBar(BarState.Off).edgeEffect(EdgeEffect.Spring)
     // The expanded viewport begins at the window's top; keep the first item below the title at rest.
     .contentStartOffset(16 + nativeTitleTopInset(this.getUIContext(), this.topRectHeight))
     .contentEndOffset(16 + this.bottomInset + nativeBottomInset(this.getUIContext(), this.bottomRectHeight))
@@ -382,10 +382,10 @@ export struct SettingsContent {
         Row() {
           Column({ space: 4 }) {
             Text($r('app.string.settings_language')).fontSize(16).fontColor(this.currentTheme.colors.text)
-            Text('请在系统设置中切换语言\nPlease change language in system settings')
+            Text('请在系统设置中切换应用语言')
               .fontSize(12)
               .fontColor(this.currentTheme.colors.textSecondary)
-              .opacity(0.7)
+              .opacity(0.75)
           }
           .alignItems(HorizontalAlign.Start)
           .layoutWeight(1)
